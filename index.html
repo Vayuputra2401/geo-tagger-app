@@ -91,7 +91,10 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 
 <p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Place names come from India Post's office list, so the address shows the nearest post office area and PIN code.</p>
 </main>
-<script src="maps-key.js"></script>
+<script>
+  // load maps-key.js fresh each time, so a newly pasted key works straight away
+  (function () { var s = document.createElement('script'); s.src = 'maps-key.js?v=' + Date.now(); document.head.appendChild(s); })();
+</script>
 <script src="core.js"></script>
 <script>
 {
@@ -129,7 +132,9 @@ function locShow() {
   if (!lastFix) return;
   const c = lastFix.coords, age = Math.round((Date.now() - lastFix.timestamp) / 1000);
   d.className = 'dot' + (age < 15 ? ' ok' : '');
-  t.textContent = `GPS ready, accurate to about ${Math.round(c.accuracy)} m` + (age >= 15 ? ` (last fix ${age} s ago)` : '');
+  const acc = Math.round(c.accuracy);
+  if (acc > 100) d.className = 'dot';
+  t.textContent = (acc > 100 ? `Approximate location only, about ±${acc} m. Turn on precise location for Chrome in your phone settings, or step near a window.` : `GPS ready, accurate to about ${acc} m`) + (age >= 15 ? ` (last fix ${age} s ago)` : '');
 }
 function startWatch() {
   if (!('geolocation' in navigator)) { $('locText').textContent = 'This browser has no location access.'; return; }
@@ -141,6 +146,18 @@ function startWatch() {
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 setInterval(locShow, 3000);
+// wait up to `ms` for a fix of `good` metres or better; return the sharpest seen
+function sharpFix(first, good, ms) {
+  if (first.coords.accuracy <= good) return Promise.resolve(first);
+  return new Promise(res => {
+    let best = first;
+    const id = navigator.geolocation.watchPosition(p => {
+      if (p.coords.accuracy < best.coords.accuracy) best = p;
+      if (p.coords.accuracy <= good) { navigator.geolocation.clearWatch(id); clearTimeout(to); res(best); }
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: ms });
+    const to = setTimeout(() => { navigator.geolocation.clearWatch(id); res(best); }, ms);
+  });
+}
 function freshFix() {
   if (lastFix && Date.now() - lastFix.timestamp < 10000) return Promise.resolve(lastFix);
   return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }));
@@ -196,7 +213,9 @@ async function shoot() {
   $('shoot').disabled = true; say('Taking the photo…');
   const when = new Date();
   try {
-    const [bmp, fix] = await Promise.all([grabFrame(), freshFix()]);
+    const [bmp, first] = await Promise.all([grabFrame(), freshFix()]);
+    if (first.coords.accuracy > 30) say('Waiting a few seconds for a sharper GPS fix…');
+    const fix = await sharpFix(first, 30, 12000);
     const c = fix.coords, t = new Date(fix.timestamp);
     const facts = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy,
       when: GeoCore.exifStamp(when), make: '', model: '',
@@ -252,27 +271,31 @@ function loadTile(z, x, y) {
     im.src = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   });
 }
-function googleMap(lat, lon) {
+let mapNote = '';
+async function googleMap(lat, lon) {
   const key = (window.MAPS_KEY || '').trim();
-  if (!key) return Promise.resolve(null);
+  if (!key) { mapNote = window.MAPS_KEY === undefined ? 'maps-key.js didn\'t load, so OpenStreetMap is shown.' : ''; return null; }
   const type = ['roadmap', 'satellite', 'hybrid', 'terrain'].includes(window.MAPS_TYPE) ? window.MAPS_TYPE : 'hybrid';
   const at = lat.toFixed(6) + ',' + lon.toFixed(6);
   const url = 'https://maps.googleapis.com/maps/api/staticmap?center=' + at + '&zoom=' + MAPZ + '&size=' + (MAPS / 2) + 'x' + (MAPS / 2) +
     '&scale=2&maptype=' + type + '&markers=' + encodeURIComponent('color:red|' + at) + '&key=' + encodeURIComponent(key);
-  return new Promise(res => {
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    const to = setTimeout(() => res(null), 10000);
-    im.onload = () => {
-      clearTimeout(to);
-      try {
-        const c = document.createElement('canvas'); c.width = c.height = MAPS;
-        const g = c.getContext('2d'); g.drawImage(im, 0, 0, MAPS, MAPS); g.getImageData(0, 0, 1, 1);
-        c.source = 'google'; res(c);
-      } catch (e) { res(null); }
-    };
-    im.onerror = () => { clearTimeout(to); res(null); };
-    im.src = url;
-  });
+  try {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(url, { signal: ctl.signal, referrerPolicy: 'strict-origin-when-cross-origin' });
+    clearTimeout(to);
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) {
+      const why = (await r.text()).replace(/\s+/g, ' ').trim().slice(0, 220);
+      mapNote = 'Google refused the map (' + r.status + '): ' + (why || 'no reason given') + ' OpenStreetMap is shown instead.';
+      return null;
+    }
+    const bmp = await createImageBitmap(await r.blob());
+    const c = document.createElement('canvas'); c.width = c.height = MAPS;
+    c.getContext('2d').drawImage(bmp, 0, 0, MAPS, MAPS);
+    c.source = 'google'; mapNote = ''; return c;
+  } catch (e) {
+    mapNote = 'The Google map couldn\'t be fetched (' + (e && e.name === 'AbortError' ? 'timed out' : (e && e.message || e)) + '). OpenStreetMap is shown instead.';
+    return null;
+  }
 }
 async function loadMap(lat, lon) {
   const gm = await googleMap(lat, lon);
@@ -420,7 +443,8 @@ async function render() {
   dl.hidden = false;
   showResult(img);
   const keySet = !!(window.MAPS_KEY || '').trim(), src = current.map && current.map.source;
-  const note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : (keySet && src !== 'google') ? ' The Google map didn\'t load, so OpenStreetMap is shown. Check the key and its restrictions in maps-key.js.' : '';
+  let note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : (src !== 'google' && mapNote) ? ' ' + mapNote : '';
+  if (current.facts.acc > 100) note += ` Your phone only gave an approximate location (about ±${Math.round(current.facts.acc)} m). Turn on precise location for Chrome: phone Settings, Apps, Chrome, Permissions, Location, Use precise location.`;
   say('Stamped. Tap Download to keep it.' + note);
 }
 

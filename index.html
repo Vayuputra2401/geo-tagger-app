@@ -19,6 +19,7 @@ h1{font-size:28px;line-height:1.1;margin:4px 0 4px;font-weight:700}
 .dot.ok{background:var(--ok)}
 .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:14px;min-height:50vh;display:grid;place-items:center;overflow:hidden}
 .stage video,.stage img{width:100%;height:auto;display:block}
+.stage video.mirror{transform:scaleX(-1)}
 .empty{color:#c9cfda;text-align:center;padding:24px;max-width:420px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 button,label.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
@@ -57,9 +58,10 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 <div class="row" id="camRow">
   <button class="pri" id="start">Start camera</button>
   <button class="pri shutter" id="shoot" hidden disabled>Take photo</button>
+  <button id="flip" hidden>Switch to front camera</button>
 </div>
 <div class="row" id="resRow" hidden>
-  <button class="pri" id="save">Save photo</button>
+  <button class="pri" id="save">Download</button>
   <button id="share" hidden>Share</button>
   <button id="retake">Retake</button>
 </div>
@@ -105,7 +107,7 @@ function persist() {
 }
 ['coName', 'coCin', 'coAddr', 'coNote', 'useCo'].forEach(k => $(k).addEventListener('change', persist));
 
-let current = null, outBlob = null, outName = '', index = null, stream = null, lastFix = null, watchId = null;
+let facing = 'environment', current = null, outBlob = null, outName = '', index = null, stream = null, lastFix = null, watchId = null;
 const cellCache = {};
 
 function say(t, bad) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
@@ -148,21 +150,31 @@ async function startCamera() {
   startWatch();
   say('');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+    stopCamera();
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
   } catch (e) {
     say('The camera didn\'t open. Allow camera access for this site in your browser settings, then tap Start camera again. (' + (e && e.name || e) + ')', true);
     return;
   }
   const v = $('video'); v.srcObject = stream; v.hidden = false; $('empty').hidden = true;
   try { await v.play(); } catch (e) {}
-  $('start').hidden = true; $('shoot').hidden = false; updateShutter();
+  v.classList.toggle('mirror', facing === 'user');
+  $('start').hidden = true; $('shoot').hidden = false; $('flip').hidden = false;
+  $('flip').textContent = facing === 'user' ? 'Switch to back camera' : 'Switch to front camera';
+  updateShutter();
+}
+async function flipCamera() {
+  facing = facing === 'user' ? 'environment' : 'user';
+  $('flip').disabled = true;
+  await startCamera();
+  $('flip').disabled = false;
 }
 function stopCamera() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; }
 function showCamera() {
   const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
   $('video').hidden = !stream; $('empty').hidden = !!stream;
   $('camRow').hidden = false; $('resRow').hidden = true; $('facts').hidden = true;
-  if (!stream) { $('start').hidden = false; $('shoot').hidden = true; }
+  if (!stream) { $('start').hidden = false; $('shoot').hidden = true; $('flip').hidden = true; }
 }
 function showResult(img) {
   const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
@@ -190,8 +202,8 @@ async function shoot() {
       source: 'Phone GPS and clock at the moment of capture' };
     facts.offset = GeoCore.deviceOffset(GeoCore.parseWhen(facts.when));
     say('Finding the place…');
-    const place = await lookup(facts.lat, facts.lon);
-    current = { facts, place, bmp };
+    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon), loadMap(facts.lat, facts.lon)]);
+    current = { facts, place, bmp, map };
     await render();
   } catch (e) {
     say(e && e.code ? 'I couldn\'t get a GPS fix, so the photo wasn\'t stamped. Try again in a moment.' : 'Something went wrong taking the photo. (' + (e && e.message || e) + ')', true);
@@ -213,9 +225,9 @@ async function handle(file) {
     if (!facts.offset) { const t = GeoCore.parseWhen(facts.when); facts.offset = t ? GeoCore.deviceOffset(t) : ''; }
     facts.source = 'GPS and time saved inside the photo file';
     say('Finding the place…');
-    const place = await lookup(facts.lat, facts.lon);
+    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon), loadMap(facts.lat, facts.lon)]);
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    current = { file, facts, place, bmp };
+    current = { file, facts, place, bmp, map };
     await render();
   } catch (e) {
     say('I couldn\'t read this photo. It needs to be a JPEG straight from the camera. (' + (e && e.message || e) + ')', true);
@@ -227,6 +239,50 @@ function wrap(g, text, maxW) {
   const words = text.split(' '), lines = []; let cur = '';
   words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
   if (cur) lines.push(cur); return lines;
+}
+// ---- real map thumbnail: OpenStreetMap tiles around the GPS point ----
+const MAPZ = 17, MAPS = 512;
+function loadTile(z, x, y) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'strict-origin-when-cross-origin';
+    const to = setTimeout(() => rej(new Error('tile timeout')), 8000);
+    im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); rej(new Error('tile failed')); };
+    im.src = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+  });
+}
+async function loadMap(lat, lon) {
+  try {
+    const n = 2 ** MAPZ, r = lat * Math.PI / 180;
+    const px = (lon + 180) / 360 * n * 256, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256;
+    const x0 = px - MAPS / 2, y0 = py - MAPS / 2, jobs = [];
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + MAPS - 1) / 256); ty++)
+      for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + MAPS - 1) / 256); tx++)
+        jobs.push(loadTile(MAPZ, ((tx % n) + n) % n, ty).then(im => [im, tx * 256 - x0, ty * 256 - y0]));
+    const tiles = await Promise.all(jobs);
+    const c = document.createElement('canvas'); c.width = c.height = MAPS;
+    const g = c.getContext('2d'); tiles.forEach(([im, dx, dy]) => g.drawImage(im, dx, dy));
+    g.getImageData(0, 0, 1, 1); // throws if the tiles came without CORS, so we fall back
+    return c;
+  } catch (e) { return null; }
+}
+function drawRealMap(g, x, y, s, map) {
+  g.save(); rr(g, x, y, s, s, s * 0.06); g.clip();
+  g.drawImage(map, x, y, s, s);
+  g.restore();
+  g.save(); rr(g, x, y, s, s, s * 0.06); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(2, s / 90); g.stroke(); g.restore();
+  // red pin with its tip on the exact GPS point (the map centre)
+  const cx = x + s / 2, cy = y + s / 2, pr = s * 0.075;
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = s * 0.03; g.shadowOffsetY = s * 0.01;
+  g.fillStyle = '#ea4335'; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, cy); g.closePath(); g.fill();
+  g.shadowColor = 'transparent';
+  g.fillStyle = '#a50e0e'; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr * 0.36, 0, 7); g.fill();
+  g.restore();
+  // attribution, as OpenStreetMap asks
+  const fs = Math.round(s * 0.05); g.font = `500 ${fs}px Inter, system-ui, sans-serif`;
+  const t = '© OpenStreetMap', w = g.measureText(t).width;
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(x + s - w - fs * 0.9, y + s - fs * 1.5, w + fs * 0.6, fs * 1.3);
+  g.fillStyle = '#333'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, x + s - w - fs * 0.6, y + s - fs * 0.85);
 }
 function drawMap(g, x, y, s, near) {
   g.save(); rr(g, x, y, s, s, s * 0.06); g.clip();
@@ -307,7 +363,8 @@ async function render() {
   h += 18 * U;
   const boxH = Math.max(h, mapS), boxY = H - pad - boxH;
   g.fillStyle = 'rgba(0,0,0,.58)'; rr(g, boxX, boxY, boxW, boxH, 16 * U); g.fill();
-  drawMap(g, pad, H - pad - mapS, mapS, place.near || []);
+  if (current.map) drawRealMap(g, pad, H - pad - mapS, mapS, current.map);
+  else drawMap(g, pad, H - pad - mapS, mapS, place.near || []);
   laid.forEach(l => {
     if (l.rule) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(boxX + 24 * U, boxY + l.y, inner, Math.max(1, 2 * U)); return; }
     g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic';
@@ -318,6 +375,7 @@ async function render() {
   });
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
   const jpeg = new Uint8Array(await blob.arrayBuffer());
+  facts.desc = (place.desc ? place.desc.line + ' - ' : '') + `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`;
   const withExif = GeoCore.insertExif(jpeg, GeoCore.buildExif(facts, W, H));
   outBlob = new Blob([withExif], { type: 'image/jpeg' });
   const t = GeoCore.parseWhen(facts.when), p = n => String(n).padStart(2, '0');
@@ -333,11 +391,12 @@ async function render() {
   });
   dl.hidden = false;
   showResult(img);
-  say('Stamped. Tap Save photo to keep it.');
+  say('Stamped' + (current.map ? '' : ' (the map didn\'t load, so a simple place map is shown)') + '. Tap Download to keep it.');
 }
 
 $('start').addEventListener('click', startCamera);
 $('shoot').addEventListener('click', shoot);
+$('flip').addEventListener('click', flipCamera);
 $('retake').addEventListener('click', () => { current = null; outBlob = null; say(''); showCamera(); });
 $('take').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
 $('pick').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
@@ -352,7 +411,7 @@ $('save').addEventListener('click', () => {
 $('share').addEventListener('click', async () => {
   if (!outBlob) return;
   try { await navigator.share({ files: [new File([outBlob], outName, { type: 'image/jpeg' })] }); }
-  catch (e) { if (e && e.name !== 'AbortError') say('Sharing didn\'t work here. Use Save photo instead.', true); }
+  catch (e) { if (e && e.name !== 'AbortError') say('Sharing didn\'t work here. Use Download instead.', true); }
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (stream) { stopCamera(); $('video').hidden = true; } }

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1217">
+<meta name="referrer" content="no-referrer-when-downgrade">
 <title>Geo stamp camera</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -42,6 +43,14 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 .chk{display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px}
 .chk input{width:22px;height:22px}
 .tip{font-size:14px;color:var(--soft);margin-top:18px}
+.f textarea{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.plist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.plist li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel)}
+.plist b{display:block}
+.plist .a{overflow-wrap:anywhere}
+.plist .m{font-size:13px;color:var(--soft)}
+.plist .row{margin:8px 0 0}
+.plist button{min-height:40px;font-size:15px}
 </style>
 </head>
 <body>
@@ -80,6 +89,18 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
   <p class="tip">These details stay on this phone only.</p>
 </details>
 
+<details id="sp">
+  <summary>Saved places</summary>
+  <p class="tip" style="margin-top:4px">Stand at the place, type its name and full address, then tap Save this spot. The app records where your phone is right now. A photo taken within about 100 m of a saved place shows your saved address. Lat, Long, time and the photo's GPS data always come from the live GPS.</p>
+  <label class="f"><span>Name</span><input type="text" id="spName" autocomplete="off" placeholder="Office"></label>
+  <label class="f"><span>Full address</span><textarea id="spAddr" rows="3" autocomplete="off"></textarea></label>
+  <label class="chk" id="spMoveRow" hidden><input type="checkbox" id="spMove"> Also move it to where I am now</label>
+  <div class="row"><button class="pri" id="spSave">Save this spot</button><button id="spCancel" hidden>Cancel</button></div>
+  <div class="msg" id="spMsg"></div>
+  <ul class="plist" id="spList"></ul>
+  <p class="tip">Saved places stay on this phone only.</p>
+</details>
+
 <details>
   <summary>Other ways to add a photo</summary>
   <p class="tip" style="margin-top:4px">These use the GPS and time your camera app saved inside the photo, so turn on Location tags in its settings first. A photo with no saved GPS gets no stamp.</p>
@@ -89,7 +110,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
   </div>
 </details>
 
-<p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Place names come from India Post's office list, so the address shows the nearest post office area and PIN code.</p>
+<p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Addresses come from Google Maps when your key allows it, otherwise from OpenStreetMap, otherwise from the nearest India Post office. A saved place's address is used when you're at it.</p>
 </main>
 <script>
   // load maps-key.js fresh each time, so a newly pasted key works straight away
@@ -118,13 +139,151 @@ const cellCache = {};
 function say(t, bad) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
 async function getIndex() { if (!index) index = await (await fetch('geo/index.json')).json(); return index; }
 async function getCell(k) { const r = k.split('_')[0]; if (!cellCache[r]) cellCache[r] = fetch('geo/r' + r + '.json').then(x => x.json()); return (await cellCache[r])[k]; }
-async function lookup(lat, lon) {
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
+async function indiaPost(lat, lon) {
   if (!GeoCore.inIndia(lat, lon)) return { desc: null, near: [] };
   const ix = await getIndex();
   const cells = await Promise.all(GeoCore.cellKeys(ix, lat, lon).map(getCell));
   const near = GeoCore.nearest(ix, cells, lat, lon, 60);
   return { desc: GeoCore.describe(near), near };
 }
+// Google address lookup through the Maps JavaScript API (works with a website-restricted key)
+let gmReady = null, googleGeoOff = false;
+function loadGoogleJs(key) {
+  if (gmReady) return gmReady;
+  gmReady = new Promise((res, rej) => {
+    window.__gmInit = () => res(window.google.maps);
+    window.gm_authFailure = () => { googleGeoOff = true; rej(new Error('auth')); };
+    const sc = document.createElement('script');
+    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&loading=async&callback=__gmInit';
+    sc.async = true; sc.referrerPolicy = 'no-referrer-when-downgrade';
+    sc.onerror = () => rej(new Error('load'));
+    document.head.appendChild(sc);
+  });
+  gmReady.catch(() => {});
+  return gmReady;
+}
+async function googleAddress(lat, lon) {
+  const key = (window.MAPS_KEY || '').trim();
+  if (!key || googleGeoOff) return null;
+  try {
+    const maps = await withTimeout(loadGoogleJs(key), 9000);
+    const { Geocoder } = await withTimeout(maps.importLibrary('geocoding'), 6000);
+    const r = await withTimeout(new Geocoder().geocode({ location: { lat, lng: lon } }), 8000);
+    const list = (r && r.results) || [];
+    const best = list.find(x => !x.types.includes('plus_code')) || list[0];
+    if (!best) return null;
+    const comp = t => { for (const x of list) { const c = x.address_components.find(a => a.types.includes(t)); if (c) return c.long_name; } return ''; };
+    const city = comp('locality') || comp('administrative_area_level_3') || comp('administrative_area_level_2');
+    return { title: [city, comp('administrative_area_level_1'), comp('country')].filter(Boolean).join(', '), line: best.formatted_address, src: 'Google Maps' };
+  } catch (e) { if (e && e.message !== 'timeout') googleGeoOff = true; return null; }
+}
+async function osmAddress(lat, lon) {
+  try {
+    const u = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=en&lat=' + lat.toFixed(6) + '&lon=' + lon.toFixed(6);
+    const d = await withTimeout(fetch(u, { referrerPolicy: 'no-referrer-when-downgrade' }).then(r => r.ok ? r.json() : null), 9000);
+    if (!d || !d.address) return null;
+    const a = d.address;
+    const city = a.city || a.town || a.village || a.municipality || a.county || a.state_district || '';
+    const parts = [a.house_number || a.house_name, a.building, a.road, a.neighbourhood || a.residential || a.quarter, a.suburb, city,
+      [a.state, a.postcode].filter(Boolean).join(' '), a.country];
+    const line = parts.filter((x, i) => x && parts.indexOf(x) === i).join(', ');
+    if (!line) return null;
+    return { title: [city, a.state, a.country].filter(Boolean).join(', '), line, src: 'OpenStreetMap contributors' };
+  } catch (e) { return null; }
+}
+async function lookup(lat, lon, acc) {
+  const [ip, online] = await Promise.all([
+    indiaPost(lat, lon).catch(() => ({ desc: null, near: [] })),
+    googleAddress(lat, lon).then(g => g || osmAddress(lat, lon))
+  ]);
+  const out = { near: ip.near, desc: null, src: '', saved: null };
+  if (online) { out.desc = { title: online.title || (ip.desc && ip.desc.title) || '', line: online.line }; out.src = online.src; }
+  else if (ip.desc) { out.desc = ip.desc; out.src = 'India Post office list'; }
+  const m = matchPlace(lat, lon, acc);
+  if (m) {
+    out.saved = m;
+    out.desc = { title: (out.desc && out.desc.title) || m.p.name, line: m.p.addr };
+    out.src = 'your saved place "' + m.p.name + '", ' + Math.round(m.d) + ' m away';
+  }
+  return out;
+}
+
+// ---- saved places (kept on this phone) ----
+const SKEY = 'geostamp-places-v1';
+let places = [], editId = null;
+try { places = JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch (e) { places = []; }
+function storePlaces() { try { localStorage.setItem(SKEY, JSON.stringify(places)); } catch (e) {} }
+function distM(a, b, c, d) {
+  const R = 6371008.8, r = Math.PI / 180, dl = (c - a) * r, dn = (d - b) * r;
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function matchPlace(lat, lon, acc) {
+  let best = null;
+  places.forEach(p => {
+    const d = distM(lat, lon, p.lat, p.lon), lim = 60 + Math.min(acc || 0, 40);
+    if (d <= lim && (!best || d < best.d)) best = { p, d };
+  });
+  return best;
+}
+function spSay(t, bad) { const m = $('spMsg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
+function drawPlaces() {
+  const ul = $('spList'); ul.textContent = '';
+  places.forEach(p => {
+    const li = document.createElement('li');
+    const b = document.createElement('b'); b.textContent = p.name;
+    const a = document.createElement('div'); a.className = 'a'; a.textContent = p.addr;
+    const m = document.createElement('div'); m.className = 'm';
+    m.textContent = `Recorded at ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}, accurate to about ${Math.round(p.acc)} m`;
+    const row = document.createElement('div'); row.className = 'row';
+    const e = document.createElement('button'); e.textContent = 'Edit'; e.onclick = () => startEdit(p.id);
+    const x = document.createElement('button'); x.textContent = 'Delete';
+    x.onclick = () => {
+      if (x.dataset.sure) { places = places.filter(q => q.id !== p.id); storePlaces(); if (editId === p.id) endEdit(); drawPlaces(); spSay('Deleted ' + p.name + '.'); }
+      else { x.dataset.sure = '1'; x.textContent = 'Tap again to delete'; }
+    };
+    row.append(e, x); li.append(b, a, m, row); ul.appendChild(li);
+  });
+}
+function startEdit(id) {
+  const p = places.find(q => q.id === id); if (!p) return;
+  editId = id; $('spName').value = p.name; $('spAddr').value = p.addr; $('spMove').checked = false;
+  $('spMoveRow').hidden = false; $('spCancel').hidden = false; $('spSave').textContent = 'Save changes';
+  spSay(''); $('spName').focus();
+}
+function endEdit() {
+  editId = null; $('spName').value = ''; $('spAddr').value = ''; $('spMove').checked = false;
+  $('spMoveRow').hidden = true; $('spCancel').hidden = true; $('spSave').textContent = 'Save this spot';
+}
+async function savePlace() {
+  const name = $('spName').value.trim(), addr = $('spAddr').value.trim().replace(/\s*\n\s*/g, ', ');
+  if (!name || !addr) { spSay('Type a name and the full address first.', true); return; }
+  const editing = editId ? places.find(q => q.id === editId) : null;
+  let fix = null;
+  if (!editing || $('spMove').checked) {
+    $('spSave').disabled = true; spSay('Getting your position. Hold still for a few seconds…');
+    startWatch();
+    try { fix = await sharpFix(await freshFix(), 20, 15000); }
+    catch (e) { spSay('I couldn\'t get your position, so nothing was saved. Allow location for this site and try again.', true); $('spSave').disabled = false; return; }
+    $('spSave').disabled = false;
+    if (fix.coords.accuracy > 100) {
+      spSay(`Your position is only accurate to about ${Math.round(fix.coords.accuracy)} m right now, so nothing was saved. Turn on precise location for this site, or try near a window.`, true);
+      return;
+    }
+  }
+  if (editing) {
+    editing.name = name; editing.addr = addr;
+    if (fix) { editing.lat = fix.coords.latitude; editing.lon = fix.coords.longitude; editing.acc = fix.coords.accuracy; editing.at = Date.now(); }
+  } else {
+    places.push({ id: Date.now().toString(36), name, addr, lat: fix.coords.latitude, lon: fix.coords.longitude, acc: fix.coords.accuracy, at: Date.now() });
+  }
+  storePlaces(); endEdit(); drawPlaces();
+  spSay((editing ? 'Updated ' : 'Saved ') + name + '.');
+}
+$('spSave').addEventListener('click', savePlace);
+$('spCancel').addEventListener('click', () => { endEdit(); spSay(''); });
+drawPlaces();
 
 // ---- live location ----
 function locShow() {
@@ -220,7 +379,7 @@ async function shoot() {
       source: 'Phone GPS and clock at the moment of capture' };
     facts.offset = GeoCore.deviceOffset(GeoCore.parseWhen(facts.when));
     say('Finding the place…');
-    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon), loadMap(facts.lat, facts.lon)]);
+    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon, facts.acc), loadMap(facts.lat, facts.lon)]);
     current = { facts, place, bmp, map };
     await render();
   } catch (e) {
@@ -243,7 +402,7 @@ async function handle(file) {
     if (!facts.offset) { const t = GeoCore.parseWhen(facts.when); facts.offset = t ? GeoCore.deviceOffset(t) : ''; }
     facts.source = 'GPS and time saved inside the photo file';
     say('Finding the place…');
-    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon), loadMap(facts.lat, facts.lon)]);
+    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon, 0), loadMap(facts.lat, facts.lon)]);
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
     current = { file, facts, place, bmp, map };
     await render();
@@ -278,7 +437,7 @@ async function googleMap(lat, lon) {
     '&scale=2&maptype=' + type + '&markers=' + encodeURIComponent('color:red|' + at) + '&key=' + encodeURIComponent(key);
   try {
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(url, { signal: ctl.signal, referrerPolicy: 'strict-origin-when-cross-origin' });
+    const r = await fetch(url, { signal: ctl.signal, referrerPolicy: 'no-referrer-when-downgrade' });
     clearTimeout(to);
     if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) {
       const why = (await r.text()).replace(/\s+/g, ' ').trim().slice(0, 220);
@@ -373,64 +532,94 @@ function flag(g, x, y, h) {
   return w;
 }
 
+function badge(g, right, bottom, U) {
+  // our own mark: a green disc with a white map pin and a small lens ring
+  const h = 46 * U, fs = 22 * U, label = 'Geo Tagger App';
+  g.font = `500 ${Math.round(fs)}px Inter, system-ui, sans-serif`;
+  const tw = g.measureText(label).width, r = 15 * U, w = 14 * U + r * 2 + 10 * U + tw + 16 * U;
+  const x = right - w, y = bottom - h;
+  g.fillStyle = 'rgba(0,0,0,.58)'; rr(g, x, y, w, h, 10 * U); g.fill();
+  const cx = x + 14 * U + r, cy = y + h / 2;
+  const gr = g.createLinearGradient(cx, cy - r, cx, cy + r); gr.addColorStop(0, '#22c55e'); gr.addColorStop(1, '#0f8a5f');
+  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  const pr = r * 0.42, py = cy - r * 0.12;
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, py, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, py + pr * 1.75); g.closePath(); g.fill();
+  g.fillStyle = '#12995f'; g.beginPath(); g.arc(cx, py, pr * 0.42, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1, 1.6 * U);
+  g.beginPath(); g.ellipse(cx, py + pr * 1.75, r * 0.55, r * 0.17, 0, 0, 7); g.stroke();
+  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(label, cx + r + 10 * U, cy + 1 * U);
+}
+
 async function render() {
   if (!current) return;
-  try { await document.fonts.load('600 20px Inter'); } catch (e) {}
+  try { await Promise.all([document.fonts.load('600 20px Inter'), document.fonts.load('400 20px Inter'), document.fonts.load('500 20px Inter')]); } catch (e) {}
   const { facts, place, bmp } = current;
   const W = bmp.width, H = bmp.height, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   g.drawImage(bmp, 0, 0);
-  const U = Math.min(W, H) / 1000, pad = 22 * U, mapS = 250 * U;
-  const boxX = pad * 2 + mapS, boxW = W - boxX - pad, inner = boxW - 48 * U;
+  const U = Math.min(W, H) / 1000, padX = 34 * U, padB = 34 * U, gap = 20 * U, ip = 26 * U;
   const F = (w, px) => `${w} ${Math.round(px * U)}px Inter, system-ui, sans-serif`;
+  const nb = t => t.replace(/ /g, ' ');
   const lines = [];
   const useCo = $('useCo').checked && $('coName').value.trim();
   if (useCo) {
-    lines.push({ f: F(700, 32), t: $('coName').value.trim(), c: '#fff' });
-    if ($('coCin').value.trim()) lines.push({ f: F(500, 24), t: $('coCin').value.trim(), c: '#d6dde8' });
-    if ($('coGst').value.trim()) lines.push({ f: F(500, 24), t: (/^gstin/i.test($('coGst').value.trim()) ? '' : 'GSTIN: ') + $('coGst').value.trim(), c: '#d6dde8' });
-    if ($('coAddr').value.trim()) lines.push({ f: F(400, 24), t: $('coAddr').value.trim(), c: '#d6dde8', wrap: true });
+    lines.push({ f: F(700, 30), t: $('coName').value.trim(), c: '#fff' });
+    if ($('coCin').value.trim()) lines.push({ f: F(500, 23), t: $('coCin').value.trim(), c: '#d6dde8' });
+    if ($('coGst').value.trim()) lines.push({ f: F(500, 23), t: (/^gstin/i.test($('coGst').value.trim()) ? '' : 'GSTIN: ') + $('coGst').value.trim(), c: '#d6dde8' });
+    if ($('coAddr').value.trim()) lines.push({ f: F(400, 23), t: $('coAddr').value.trim(), c: '#d6dde8', wrap: true });
     lines.push({ rule: true });
   }
-  const title = place.desc ? place.desc.title : 'Location';
-  lines.push({ f: F(600, 38), t: title, c: '#fff', flag: !!place.desc });
-  if (place.desc) lines.push({ f: F(400, 26), t: place.desc.line, c: '#fff', wrap: true });
-  lines.push({ f: F(400, 26), t: `Lat ${facts.lat.toFixed(6)}°  Long ${facts.lon.toFixed(6)}°`, c: '#fff' });
-  lines.push({ f: F(400, 26), t: GeoCore.formatWhen(facts.when, facts.offset), c: '#fff' });
-  if ($('coNote').value.trim()) lines.push({ f: F(400, 26), t: 'Note: ' + $('coNote').value.trim(), c: '#fff', wrap: true });
-  // measure
-  const laid = []; let h = 24 * U;
-  lines.forEach(l => {
-    if (l.rule) { laid.push({ rule: true, y: h + 8 * U }); h += 20 * U; return; }
-    g.font = l.f; const size = parseInt(l.f.split(' ')[1]);
-    const avail = inner - (l.flag ? size * 1.9 : 0);
-    const parts = l.wrap ? wrap(g, l.t, avail) : [l.t];
-    parts.forEach(p => { laid.push({ ...l, t: p, y: h + size, size }); h += size * 1.32; });
-  });
-  h += 18 * U;
-  const boxH = Math.max(h, mapS), boxY = H - pad - boxH;
-  g.fillStyle = 'rgba(0,0,0,.58)'; rr(g, boxX, boxY, boxW, boxH, 16 * U); g.fill();
-  if (current.map) drawRealMap(g, pad, H - pad - mapS, mapS, current.map);
-  else drawMap(g, pad, H - pad - mapS, mapS, place.near || []);
-  laid.forEach(l => {
-    if (l.rule) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(boxX + 24 * U, boxY + l.y, inner, Math.max(1, 2 * U)); return; }
-    g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic';
-    let x = boxX + 24 * U, t = l.t;
-    while (g.measureText(t).width > inner - (l.flag ? l.size * 1.9 : 0) && t.length > 4) t = t.slice(0, -2) + '…';
+  const title = place.desc && place.desc.title ? place.desc.title : 'Location';
+  lines.push({ f: F(500, 40), t: title, c: '#fff', flag: /India$/.test(title) });
+  if (place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: '#fff', wrap: true, max: 3 });
+  const acc = facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
+  lines.push({ f: F(400, 27), t: nb(`Lat ${facts.lat.toFixed(6)}°`) + ' ' + nb(`Long ${facts.lon.toFixed(6)}°`) + acc, c: '#fff', wrap: true });
+  lines.push({ f: F(400, 27), t: GeoCore.formatWhen(facts.when, facts.offset), c: '#fff', wrap: true });
+  if ($('coNote').value.trim()) lines.push({ f: F(400, 27), t: $('coNote').value.trim(), c: '#fff', wrap: true });
+  lines.push({ f: F(400, 27), t: 'Note : Captured by Geo Tagger App', c: '#fff' });
+  const layout = mapS => {
+    const boxX = padX + mapS + gap, boxW = W - boxX - padX, inner = boxW - ip * 2;
+    const laid = []; let h = 20 * U;
+    lines.forEach(l => {
+      if (l.rule) { laid.push({ rule: true, y: h + 8 * U }); h += 22 * U; return; }
+      g.font = l.f; const size = parseInt(l.f.split(' ')[1]);
+      const avail = inner - (l.flag ? size * 1.7 : 0);
+      let parts = l.wrap ? wrap(g, l.t, avail) : [l.t];
+      if (l.max && parts.length > l.max) { parts = parts.slice(0, l.max); parts[l.max - 1] += '…'; }
+      parts.forEach(p => { laid.push({ ...l, t: p, y: h + size * 0.92, size }); h += size * 1.28; });
+    });
+    return { boxX, boxW, inner, laid, h: h + 14 * U };
+  };
+  let mapS = 250 * U, L = layout(mapS);
+  const want = Math.min(Math.max(L.h, 230 * U), 300 * U);
+  if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); }
+  const boxH = Math.max(L.h, mapS), boxY = H - padB - boxH;
+  g.fillStyle = 'rgba(0,0,0,.55)'; rr(g, L.boxX, boxY, L.boxW, boxH, 14 * U); g.fill();
+  const mapY = H - padB - mapS;
+  if (current.map) drawRealMap(g, padX, mapY, mapS, current.map);
+  else drawMap(g, padX, mapY, mapS, place.near || []);
+  badge(g, L.boxX + L.boxW, boxY - 8 * U, U);
+  L.laid.forEach(l => {
+    if (l.rule) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(L.boxX + ip, boxY + l.y, L.inner, Math.max(1, 2 * U)); return; }
+    g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    let x = L.boxX + ip, t = l.t;
+    while (g.measureText(t).width > L.inner - (l.flag ? l.size * 1.7 : 0) && t.length > 4) t = t.slice(0, -2) + '…';
     g.fillText(t, x, boxY + l.y);
-    if (l.flag) flag(g, x + g.measureText(t).width + l.size * 0.35, boxY + l.y - l.size * 0.78, l.size * 0.8);
+    if (l.flag) flag(g, x + g.measureText(t).width + l.size * 0.35, boxY + l.y - l.size * 0.74, l.size * 0.72);
   });
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
   const jpeg = new Uint8Array(await blob.arrayBuffer());
-  facts.desc = (place.desc ? place.desc.line + ' - ' : '') + `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`;
+  facts.desc = (place.desc && place.desc.line ? place.desc.line + ' - ' : '') + `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`;
   const withExif = GeoCore.insertExif(jpeg, GeoCore.buildExif(facts, W, H));
   outBlob = new Blob([withExif], { type: 'image/jpeg' });
   const t = GeoCore.parseWhen(facts.when), p = n => String(n).padStart(2, '0');
   outName = t ? `${t.y}${p(t.mo)}${p(t.d)}_${p(t.h)}${p(t.mi)}${p(t.s)}_geostamp.jpg` : 'geostamp.jpg';
   const img = new Image(); img.alt = 'Stamped photo'; img.src = URL.createObjectURL(outBlob);
   const dl = $('facts'); dl.textContent = '';
-  [['Place', place.desc ? place.desc.line : 'Outside the India place list, so only coordinates are shown'],
+  [['Place', place.desc && place.desc.line ? place.desc.line : 'No address found, so only coordinates are shown'],
+   ['Address from', place.src || 'Nothing'],
    ['Coordinates', `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`],
    ['Taken', GeoCore.formatWhen(facts.when, facts.offset)],
    ['Accuracy', facts.acc ? '±' + Math.round(facts.acc) + ' m' : 'Not reported'],
@@ -439,7 +628,6 @@ async function render() {
   });
   dl.hidden = false;
   showResult(img);
-  const keySet = !!(window.MAPS_KEY || '').trim(), src = current.map && current.map.source;
   const note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : '';
   say('Stamped. Tap Download to keep it.' + note);
 }

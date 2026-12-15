@@ -9,7 +9,7 @@ A single-page phone camera that stamps each photo with the phone's live GPS posi
 - The stamp shows a map thumbnail of the spot with a red pin (OpenStreetMap; a simple drawn map if tiles can't load), the nearest locality and PIN code, latitude and longitude, and the date and time with the GMT offset. An optional company caption can be added; it is saved only in the phone's browser.
 - The saved JPEG carries EXIF GPS (latitude, longitude, altitude, accuracy, GPS time) and DateTimeOriginal with the time zone offset.
 
-Place names: India Post office directory (open government data), bundled in `geo/`. Map tiles: © OpenStreetMap contributors. To use Google maps instead, paste your own Maps Static API key into `maps-key.js` (restrict it to this site and the Maps Static API).
+Addresses: Google Maps (through the Maps JavaScript API Geocoder) when the key in `maps-key.js` allows it, otherwise OpenStreetMap Nominatim (© OpenStreetMap contributors), otherwise the India Post office directory (open government data) bundled in `geo/`. Saved places: name a spot and its address while standing there; photos taken within about 100 m use that address. Map: Google Static Maps with your key, otherwise OpenStreetMap tiles. Restrict the key to this site's address and to the Maps Static, Maps JavaScript and Geocoding APIs.
 
 The Switch camera button flips between the back and front cameras. The saved JPEG also carries ImageDescription (address and coordinates), DateTime, DateTimeDigitized, all three OffsetTime tags, ExifVersion, pixel size and orientation.
 

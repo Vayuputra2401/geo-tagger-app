@@ -132,9 +132,7 @@ function locShow() {
   if (!lastFix) return;
   const c = lastFix.coords, age = Math.round((Date.now() - lastFix.timestamp) / 1000);
   d.className = 'dot' + (age < 15 ? ' ok' : '');
-  const acc = Math.round(c.accuracy);
-  if (acc > 100) d.className = 'dot';
-  t.textContent = (acc > 100 ? `Approximate location only, about ±${acc} m. Turn on precise location for Chrome in your phone settings, or step near a window.` : `GPS ready, accurate to about ${acc} m`) + (age >= 15 ? ` (last fix ${age} s ago)` : '');
+  t.textContent = `GPS ready, accurate to about ${Math.round(c.accuracy)} m` + (age >= 15 ? ` (last fix ${age} s ago)` : '');
 }
 function startWatch() {
   if (!('geolocation' in navigator)) { $('locText').textContent = 'This browser has no location access.'; return; }
@@ -214,7 +212,6 @@ async function shoot() {
   const when = new Date();
   try {
     const [bmp, first] = await Promise.all([grabFrame(), freshFix()]);
-    if (first.coords.accuracy > 30) say('Waiting a few seconds for a sharper GPS fix…');
     const fix = await sharpFix(first, 30, 12000);
     const c = fix.coords, t = new Date(fix.timestamp);
     const facts = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy,
@@ -443,8 +440,7 @@ async function render() {
   dl.hidden = false;
   showResult(img);
   const keySet = !!(window.MAPS_KEY || '').trim(), src = current.map && current.map.source;
-  let note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : (src !== 'google' && mapNote) ? ' ' + mapNote : '';
-  if (current.facts.acc > 100) note += ` Your phone only gave an approximate location (about ±${Math.round(current.facts.acc)} m). Turn on precise location for Chrome: phone Settings, Apps, Chrome, Permissions, Location, Use precise location.`;
+  const note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : '';
   say('Stamped. Tap Download to keep it.' + note);
 }
 

@@ -62,7 +62,7 @@
     return f;
   }
   // ---- writer (little-endian TIFF) ----
-  function asciiBytes(s) { const b = []; for (const ch of s) b.push(ch.charCodeAt(0) & 0x7F); b.push(0); return b; }
+  function asciiBytes(s) { const b = []; for (const ch of s.normalize('NFKD').replace(/[\u2013\u2014]/g, '-')) { const c = ch.charCodeAt(0); if (c >= 32 && c < 127) b.push(c); } b.push(0); return b; }
   function entry(tag, type, val) {
     let bytes = [], count;
     const push = (n, w) => { for (let i = 0; i < w; i++) bytes.push((n >>> (8 * i)) & 0xFF); };
@@ -75,13 +75,15 @@
   }
   function buildExif(f, w, h) {
     const keep = (src, tag) => (src && src[tag] ? entry(tag, src[tag].type, src[tag].val) : null);
-    const i0 = [entry(0x0112, 3, [1]), entry(0x0131, 2, 'Geo stamp camera')];
+    const i0 = [entry(0x0112, 3, [1]), entry(0x0131, 2, 'Geo stamp camera'),
+      entry(0x011A, 5, [[72, 1]]), entry(0x011B, 5, [[72, 1]]), entry(0x0128, 3, [2])];
+    if (f.desc) i0.push(entry(0x010E, 2, f.desc));
     if (f.make) i0.push(entry(0x010F, 2, f.make));
     if (f.model) i0.push(entry(0x0110, 2, f.model));
     if (f.when) i0.push(entry(0x0132, 2, f.when));
-    const ex = [entry(0xA002, 4, [w]), entry(0xA003, 4, [h])];
+    const ex = [entry(0x9000, 7, [0x30, 0x32, 0x33, 0x32]), entry(0xA001, 3, [1]), entry(0xA002, 4, [w]), entry(0xA003, 4, [h])];
     if (f.when) { ex.push(entry(0x9003, 2, f.when)); ex.push(entry(0x9004, 2, f.when)); }
-    if (f.offset) { ex.push(entry(0x9011, 2, f.offset)); ex.push(entry(0x9010, 2, f.offset)); }
+    if (f.offset) { ex.push(entry(0x9010, 2, f.offset)); ex.push(entry(0x9011, 2, f.offset)); ex.push(entry(0x9012, 2, f.offset)); }
     const gps = [];
     const G = f.raw && f.raw.gps;
     if (G && f.lat !== undefined) {
@@ -136,10 +138,11 @@
     const app1 = new Uint8Array(4 + head.length + tiff.length);
     app1.set([0xFF, 0xE1, len >> 8, len & 255]); app1.set(head, 4); app1.set(tiff, 10);
     // skip SOI and any APP0
-    let p = 2;
-    if (jpeg[2] === 0xFF && jpeg[3] === 0xE0) p = 4 + ((jpeg[4] << 8) | jpeg[5]);
-    const out = new Uint8Array(jpeg.length + app1.length);
-    out.set(jpeg.subarray(0, p), 0); out.set(app1, p); out.set(jpeg.subarray(p), p + app1.length);
+    // EXIF goes straight after SOI; drop the encoder's JFIF APP0 so readers see one clean header
+    let rest = 2;
+    if (jpeg[2] === 0xFF && jpeg[3] === 0xE0) rest = 4 + ((jpeg[4] << 8) | jpeg[5]);
+    const out = new Uint8Array(2 + app1.length + jpeg.length - rest);
+    out.set([0xFF, 0xD8], 0); out.set(app1, 2); out.set(jpeg.subarray(rest), 2 + app1.length);
     return out;
   }
   // ---- places ----

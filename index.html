@@ -73,6 +73,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
   <label class="chk"><input type="checkbox" id="useCo" checked> Add company details to the stamp</label>
   <label class="f"><span>Company name</span><input type="text" id="coName" autocomplete="off"></label>
   <label class="f"><span>CIN</span><input type="text" id="coCin" autocomplete="off"></label>
+  <label class="f"><span>GSTIN</span><input type="text" id="coGst" autocomplete="off"></label>
   <label class="f"><span>Registered office</span><input type="text" id="coAddr" autocomplete="off"></label>
   <label class="f"><span>Note (optional)</span><input type="text" id="coNote" autocomplete="off"></label>
   <button id="restamp" style="margin-top:14px" disabled>Update the stamp</button>
@@ -98,15 +99,15 @@ const $ = id => document.getElementById(id);
 const KEY = 'geostamp-company-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-['coName', 'coCin', 'coAddr', 'coNote'].forEach(k => { $(k).value = saved[k] || ''; });
+['coName', 'coCin', 'coGst', 'coAddr', 'coNote'].forEach(k => { $(k).value = saved[k] || ''; });
 $('useCo').checked = saved.useCo ?? true;
 if (saved.coName) $('co').open = true;
 function persist() {
   const o = { useCo: $('useCo').checked };
-  ['coName', 'coCin', 'coAddr', 'coNote'].forEach(k => o[k] = $(k).value);
+  ['coName', 'coCin', 'coGst', 'coAddr', 'coNote'].forEach(k => o[k] = $(k).value);
   try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
 }
-['coName', 'coCin', 'coAddr', 'coNote', 'useCo'].forEach(k => $(k).addEventListener('change', persist));
+['coName', 'coCin', 'coGst', 'coAddr', 'coNote', 'useCo'].forEach(k => $(k).addEventListener('change', persist));
 
 let facing = 'environment', current = null, outBlob = null, outName = '', index = null, stream = null, lastFix = null, watchId = null;
 const cellCache = {};
@@ -368,6 +369,7 @@ async function render() {
   if (useCo) {
     lines.push({ f: F(700, 32), t: $('coName').value.trim(), c: '#fff' });
     if ($('coCin').value.trim()) lines.push({ f: F(500, 24), t: $('coCin').value.trim(), c: '#d6dde8' });
+    if ($('coGst').value.trim()) lines.push({ f: F(500, 24), t: (/^gstin/i.test($('coGst').value.trim()) ? '' : 'GSTIN: ') + $('coGst').value.trim(), c: '#d6dde8' });
     if ($('coAddr').value.trim()) lines.push({ f: F(400, 24), t: $('coAddr').value.trim(), c: '#d6dde8', wrap: true });
     lines.push({ rule: true });
   }

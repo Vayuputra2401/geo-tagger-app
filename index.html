@@ -43,6 +43,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 .chk{display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px}
 .chk input{width:22px;height:22px}
 .tip{font-size:14px;color:var(--soft);margin-top:18px}
+.f select{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
 .f textarea{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;resize:vertical}
 .plist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
 .plist li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel)}
@@ -101,6 +102,15 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
   <p class="tip">Saved places stay on this phone only.</p>
 </details>
 
+<details id="gk">
+  <summary>Google Maps key</summary>
+  <p class="tip" style="margin-top:4px">Paste your own Google Maps API key to get the Google satellite map and Google addresses. It stays on this phone only and is never sent anywhere except to Google. Leave it empty to use OpenStreetMap.</p>
+  <label class="f"><span>API key</span><input type="password" id="gkKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key here"></label>
+  <label class="f"><span>Map look</span><select id="gkType"><option value="hybrid">Satellite with road names</option><option value="satellite">Satellite</option><option value="roadmap">Road map</option><option value="terrain">Terrain</option></select></label>
+  <div class="row"><button class="pri" id="gkSave">Save key</button><button id="gkClear">Clear key</button></div>
+  <div class="msg" id="gkMsg"></div>
+</details>
+
 <details>
   <summary>Other ways to add a photo</summary>
   <p class="tip" style="margin-top:4px">These use the GPS and time your camera app saved inside the photo, so turn on Location tags in its settings first. A photo with no saved GPS gets no stamp.</p>
@@ -112,10 +122,6 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 
 <p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Addresses come from Google Maps when your key allows it, otherwise from OpenStreetMap, otherwise from the nearest India Post office. A saved place's address is used when you're at it.</p>
 </main>
-<script>
-  // load maps-key.js fresh each time, so a newly pasted key works straight away
-  (function () { var s = document.createElement('script'); s.src = 'maps-key.js?v=' + Date.now(); document.head.appendChild(s); })();
-</script>
 <script src="core.js"></script>
 <script>
 {
@@ -132,6 +138,33 @@ function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
 }
 ['coName', 'coCin', 'coGst', 'coAddr', 'coNote', 'useCo'].forEach(k => $(k).addEventListener('change', persist));
+
+// ---- Google Maps key, kept in this phone's storage only ----
+const GKEY = 'geostamp-mapskey-v1', GTYPE = 'geostamp-maptype-v1';
+function mapsKey() { try { return (localStorage.getItem(GKEY) || '').trim(); } catch (e) { return ''; } }
+function mapsType() { let t = ''; try { t = localStorage.getItem(GTYPE) || ''; } catch (e) {} return ['roadmap', 'satellite', 'hybrid', 'terrain'].includes(t) ? t : 'hybrid'; }
+function gkSay(t, bad) { const m = $('gkMsg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
+function gkShow() {
+  $('gkKey').value = ''; $('gkType').value = mapsType();
+  $('gkKey').placeholder = mapsKey() ? 'A key is saved. Paste a new one to replace it' : 'Paste your key here';
+  $('gkClear').disabled = !mapsKey();
+}
+$('gkSave').addEventListener('click', () => {
+  const k = $('gkKey').value.trim();
+  try {
+    if (k) localStorage.setItem(GKEY, k);
+    localStorage.setItem(GTYPE, $('gkType').value);
+  } catch (e) { gkSay('This browser wouldn\'t store the key. Private browsing can block it.', true); return; }
+  if (!k && !mapsKey()) { gkShow(); gkSay('Map look saved. Paste a key to use Google.'); return; }
+  googleGeoOff = false; gkShow();
+  gkSay(k ? 'Key saved on this phone. Your next photo uses Google.' : 'Map look saved.');
+  if (k && gmReady) gkSay('Key saved on this phone. Reload the page so the new key is used for addresses.');
+});
+$('gkClear').addEventListener('click', () => {
+  try { localStorage.removeItem(GKEY); } catch (e) {}
+  gkShow(); gkSay('Key removed from this phone. Photos use OpenStreetMap now.');
+});
+gkShow();
 
 let facing = 'environment', current = null, outBlob = null, outName = '', index = null, stream = null, lastFix = null, watchId = null;
 const cellCache = {};
@@ -164,7 +197,7 @@ function loadGoogleJs(key) {
   return gmReady;
 }
 async function googleAddress(lat, lon) {
-  const key = (window.MAPS_KEY || '').trim();
+  const key = mapsKey();
   if (!key || googleGeoOff) return null;
   try {
     const maps = await withTimeout(loadGoogleJs(key), 9000);
@@ -429,9 +462,9 @@ function loadTile(z, x, y) {
 }
 let mapNote = '';
 async function googleMap(lat, lon) {
-  const key = (window.MAPS_KEY || '').trim();
-  if (!key) { mapNote = window.MAPS_KEY === undefined ? 'maps-key.js didn\'t load, so OpenStreetMap is shown.' : ''; return null; }
-  const type = ['roadmap', 'satellite', 'hybrid', 'terrain'].includes(window.MAPS_TYPE) ? window.MAPS_TYPE : 'hybrid';
+  const key = mapsKey();
+  if (!key) { mapNote = ''; return null; }
+  const type = mapsType();
   const at = lat.toFixed(6) + ',' + lon.toFixed(6);
   const url = 'https://maps.googleapis.com/maps/api/staticmap?center=' + at + '&zoom=' + MAPZ + '&size=' + (MAPS / 2) + 'x' + (MAPS / 2) +
     '&scale=2&maptype=' + type + '&markers=' + encodeURIComponent('color:red|' + at) + '&key=' + encodeURIComponent(key);

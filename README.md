@@ -1,4 +1,7 @@
-# Geo stamp camera
+# geo-tagger-app
+a open source geo tagger app for people who need it
+
+## Geo stamp camera
 
 A single-page phone camera that stamps each photo with the phone's live GPS position and the time it was taken, in the style of GPS map camera apps.
 

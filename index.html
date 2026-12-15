@@ -90,6 +90,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 
 <p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Place names come from India Post's office list, so the address shows the nearest post office area and PIN code.</p>
 </main>
+<script src="maps-key.js"></script>
 <script src="core.js"></script>
 <script>
 {
@@ -250,7 +251,31 @@ function loadTile(z, x, y) {
     im.src = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
   });
 }
+function googleMap(lat, lon) {
+  const key = (window.MAPS_KEY || '').trim();
+  if (!key) return Promise.resolve(null);
+  const type = ['roadmap', 'satellite', 'hybrid', 'terrain'].includes(window.MAPS_TYPE) ? window.MAPS_TYPE : 'hybrid';
+  const at = lat.toFixed(6) + ',' + lon.toFixed(6);
+  const url = 'https://maps.googleapis.com/maps/api/staticmap?center=' + at + '&zoom=' + MAPZ + '&size=' + (MAPS / 2) + 'x' + (MAPS / 2) +
+    '&scale=2&maptype=' + type + '&markers=' + encodeURIComponent('color:red|' + at) + '&key=' + encodeURIComponent(key);
+  return new Promise(res => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    const to = setTimeout(() => res(null), 10000);
+    im.onload = () => {
+      clearTimeout(to);
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = MAPS;
+        const g = c.getContext('2d'); g.drawImage(im, 0, 0, MAPS, MAPS); g.getImageData(0, 0, 1, 1);
+        c.source = 'google'; res(c);
+      } catch (e) { res(null); }
+    };
+    im.onerror = () => { clearTimeout(to); res(null); };
+    im.src = url;
+  });
+}
 async function loadMap(lat, lon) {
+  const gm = await googleMap(lat, lon);
+  if (gm) return gm;
   try {
     const n = 2 ** MAPZ, r = lat * Math.PI / 180;
     const px = (lon + 180) / 360 * n * 256, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256;
@@ -262,7 +287,7 @@ async function loadMap(lat, lon) {
     const c = document.createElement('canvas'); c.width = c.height = MAPS;
     const g = c.getContext('2d'); tiles.forEach(([im, dx, dy]) => g.drawImage(im, dx, dy));
     g.getImageData(0, 0, 1, 1); // throws if the tiles came without CORS, so we fall back
-    return c;
+    c.source = 'osm'; return c;
   } catch (e) { return null; }
 }
 function drawRealMap(g, x, y, s, map) {
@@ -270,6 +295,7 @@ function drawRealMap(g, x, y, s, map) {
   g.drawImage(map, x, y, s, s);
   g.restore();
   g.save(); rr(g, x, y, s, s, s * 0.06); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(2, s / 90); g.stroke(); g.restore();
+  if (map.source === 'google') return; // Google draws its own red marker and logo
   // red pin with its tip on the exact GPS point (the map centre)
   const cx = x + s / 2, cy = y + s / 2, pr = s * 0.075;
   g.save();
@@ -391,7 +417,9 @@ async function render() {
   });
   dl.hidden = false;
   showResult(img);
-  say('Stamped' + (current.map ? '' : ' (the map didn\'t load, so a simple place map is shown)') + '. Tap Download to keep it.');
+  const keySet = !!(window.MAPS_KEY || '').trim(), src = current.map && current.map.source;
+  const note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : (keySet && src !== 'google') ? ' The Google map didn\'t load, so OpenStreetMap is shown. Check the key and its restrictions in maps-key.js.' : '';
+  say('Stamped. Tap Download to keep it.' + note);
 }
 
 $('start').addEventListener('click', startCamera);

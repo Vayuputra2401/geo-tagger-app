@@ -13,4 +13,6 @@ Addresses: Google Maps (through the Maps JavaScript API Geocoder) when the key y
 
 The Switch camera button flips between the back and front cameras. The saved JPEG also carries ImageDescription (address and coordinates), DateTime, DateTimeDigitized, all three OffsetTime tags, ExifVersion, pixel size and orientation.
 
+The Timer button next to it cycles through off, 3 seconds and 10 seconds, so you can prop the phone up and step into the photo. A large countdown shows on the viewfinder with a short beep each second, and tapping the shutter again cancels it. The location and time are read at the moment the photo is taken, after the countdown.
+
 Open the GitHub Pages address on your phone over HTTPS and allow camera and location access.

@@ -21,6 +21,7 @@ h1{font-size:28px;line-height:1.1;margin:4px 0 4px;font-weight:700}
 .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:14px;min-height:50vh;display:grid;place-items:center;overflow:hidden}
 .stage video,.stage img{width:100%;height:auto;display:block}
 .stage video.mirror{transform:scaleX(-1)}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(40vw,220px)/1 Inter,system-ui,sans-serif;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);pointer-events:none}
 .empty{color:#c9cfda;text-align:center;padding:24px;max-width:420px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 button,label.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
@@ -62,6 +63,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
 
 <div class="stage" id="stage">
   <video id="video" playsinline muted autoplay hidden></video>
+  <div class="count" id="count" aria-live="assertive" hidden></div>
   <div class="empty" id="empty">Tap <b>Start camera</b> and allow camera and location access.</div>
 </div>
 
@@ -69,6 +71,7 @@ summary{font-weight:600;padding:10px 0;cursor:pointer}
   <button class="pri" id="start">Start camera</button>
   <button class="pri shutter" id="shoot" hidden disabled>Take photo</button>
   <button id="flip" hidden>Switch to front camera</button>
+  <button id="timer" hidden aria-label="Self-timer">Timer: off</button>
 </div>
 <div class="row" id="resRow" hidden>
   <button class="pri" id="save">Download</button>
@@ -354,7 +357,50 @@ function freshFix() {
 }
 
 // ---- camera ----
-function updateShutter() { $('shoot').disabled = !(stream && lastFix); }
+function updateShutter() { if (!countdown) $('shoot').disabled = !(stream && lastFix); }
+
+// ---- self-timer ----
+const TIMER_KEY = 'geostamp-timer-v1', TIMER_STEPS = [0, 3, 10];
+let timerSecs = TIMER_STEPS.includes(+localStorage.getItem(TIMER_KEY)) ? +localStorage.getItem(TIMER_KEY) : 0;
+let countdown = null, audioCtx = null;
+function showTimer() {
+  $('timer').textContent = 'Timer: ' + (timerSecs ? timerSecs + ' s' : 'off');
+  if (!countdown) $('shoot').textContent = timerSecs ? 'Take photo in ' + timerSecs + ' s' : 'Take photo';
+}
+function beep(long) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = long ? 1320 : 880; g.gain.value = 0.15;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + (long ? 0.35 : 0.12));
+  } catch (e) {}
+}
+function cancelCountdown() {
+  if (!countdown) return;
+  clearInterval(countdown); countdown = null;
+  $('count').hidden = true; $('shoot').classList.add('pri');
+  $('flip').disabled = false; $('timer').disabled = false;
+  showTimer(); updateShutter(); say('');
+}
+function pressShutter() {
+  if (countdown) { cancelCountdown(); return; }
+  if (!stream) return;
+  if (!timerSecs) { shoot(); return; }
+  let left = timerSecs;
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  $('flip').disabled = true; $('timer').disabled = true;
+  $('shoot').textContent = 'Cancel timer'; $('shoot').classList.remove('pri');
+  $('count').textContent = left; $('count').hidden = false; beep(false);
+  countdown = setInterval(() => {
+    left -= 1;
+    if (left > 0) { $('count').textContent = left; beep(false); return; }
+    clearInterval(countdown); countdown = null;
+    $('count').hidden = true; $('shoot').classList.add('pri');
+    $('flip').disabled = false; $('timer').disabled = false;
+    showTimer(); beep(true); shoot();
+  }, 1000);
+}
 async function startCamera() {
   startWatch();
   say('');
@@ -368,7 +414,7 @@ async function startCamera() {
   const v = $('video'); v.srcObject = stream; v.hidden = false; $('empty').hidden = true;
   try { await v.play(); } catch (e) {}
   v.classList.toggle('mirror', facing === 'user');
-  $('start').hidden = true; $('shoot').hidden = false; $('flip').hidden = false;
+  $('start').hidden = true; $('shoot').hidden = false; $('flip').hidden = false; $('timer').hidden = false;
   $('flip').textContent = facing === 'user' ? 'Switch to back camera' : 'Switch to front camera';
   updateShutter();
 }
@@ -383,7 +429,7 @@ function showCamera() {
   const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
   $('video').hidden = !stream; $('empty').hidden = !!stream;
   $('camRow').hidden = false; $('resRow').hidden = true; $('facts').hidden = true;
-  if (!stream) { $('start').hidden = false; $('shoot').hidden = true; $('flip').hidden = true; }
+  if (!stream) { $('start').hidden = false; $('shoot').hidden = true; $('flip').hidden = true; $('timer').hidden = true; }
 }
 function showResult(img) {
   const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
@@ -666,7 +712,12 @@ async function render() {
 }
 
 $('start').addEventListener('click', startCamera);
-$('shoot').addEventListener('click', shoot);
+$('shoot').addEventListener('click', pressShutter);
+$('timer').addEventListener('click', () => {
+  timerSecs = TIMER_STEPS[(TIMER_STEPS.indexOf(timerSecs) + 1) % TIMER_STEPS.length];
+  localStorage.setItem(TIMER_KEY, String(timerSecs)); showTimer();
+});
+showTimer();
 $('flip').addEventListener('click', flipCamera);
 $('retake').addEventListener('click', () => { current = null; outBlob = null; say(''); showCamera(); });
 $('take').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
@@ -685,7 +736,7 @@ $('share').addEventListener('click', async () => {
   catch (e) { if (e && e.name !== 'AbortError') say('Sharing didn\'t work here. Use Download instead.', true); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (stream) { stopCamera(); $('video').hidden = true; } }
+  if (document.hidden) { cancelCountdown(); if (stream) { stopCamera(); $('video').hidden = true; } }
   else if (!$('camRow').hidden && $('start').hidden) startCamera();
 });
 if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') startWatch(); }).catch(() => {});

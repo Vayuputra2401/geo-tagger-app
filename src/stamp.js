@@ -38,6 +38,9 @@ function badge(g, right, bottom, U, label, color, font) {
   g.fillText(label, cx + r + 10 * U, cy + U);
 }
 
+export const STAMP_FIELDS = ['caption', 'title', 'address', 'coords', 'accuracy', 'time', 'note', 'map', 'branding'];
+export const DEFAULT_STAMP_STYLE = { panel: 'rgba(0,0,0,.55)', ink: '#ffffff', muted: '#d6dde8', scale: 1, position: 'bottom' };
+
 /**
  * Draw the stamp onto a copy of the photo. Returns a canvas.
  * bitmap: ImageBitmap/canvas/image of the photo.
@@ -45,36 +48,45 @@ function badge(g, right, bottom, U, label, color, font) {
  * opts.caption: [{ text, style: 'title' | 'body' }] drawn above the address (for example a company name).
  * opts.note: an extra line under the time. opts.branding: { show, label, footer, color }.
  * opts.font: CSS font family. opts.time: options for formatWhen. opts.flags: draw the flag for India (default true).
+ * opts.fields: which parts to draw, any of STAMP_FIELDS (default all).
+ * opts.style: { panel, ink, muted, scale, position: 'bottom' | 'top' } colours, size and placement of the stamp.
  */
 export function renderStamp(bitmap, facts, place, map, opts = {}) {
   const font = opts.font || 'Inter, system-ui, sans-serif';
   const brand = { ...DEFAULT_BRANDING, ...(opts.branding || {}) };
+  const st = { ...DEFAULT_STAMP_STYLE, ...(opts.style || {}) };
+  const on = new Set(opts.fields && opts.fields.length ? opts.fields : STAMP_FIELDS);
+  if (!on.has('branding')) brand.show = false;
   const W = bitmap.width, H = bitmap.height;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d');
   g.drawImage(bitmap, 0, 0);
-  const U = Math.min(W, H) / 1000, padX = 34 * U, padB = 34 * U, gap = 20 * U, ip = 26 * U;
+  const scale = Math.min(2, Math.max(0.5, +st.scale || 1));
+  const U = Math.min(W, H) / 1000 * scale, padX = 34 * U, padB = 34 * U, gap = 20 * U, ip = 26 * U;
   const F = (w, px) => `${w} ${Math.round(px * U)}px ${font}`;
   const nb = t => t.replace(/ /g, '\u00a0');
   const lines = [];
-  const caption = (opts.caption || []).filter(c => c && c.text && String(c.text).trim());
+  const caption = on.has('caption') ? (opts.caption || []).filter(c => c && c.text && String(c.text).trim()) : [];
   if (caption.length) {
     caption.forEach(c => lines.push(c.style === 'title'
-      ? { f: F(700, 30), t: String(c.text).trim(), c: '#fff' }
-      : { f: F(c.style === 'body' ? 400 : 500, 23), t: String(c.text).trim(), c: '#d6dde8', wrap: true }));
+      ? { f: F(700, 30), t: String(c.text).trim(), c: st.ink }
+      : { f: F(c.style === 'body' ? 400 : 500, 23), t: String(c.text).trim(), c: st.muted, wrap: true }));
     lines.push({ rule: true });
   }
   const title = place && place.desc && place.desc.title ? place.desc.title : 'Location';
-  lines.push({ f: F(500, 40), t: title, c: '#fff', flag: opts.flags !== false && /India$/.test(title) });
-  if (place && place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: '#fff', wrap: true, max: 3 });
-  const acc = facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
-  lines.push({ f: F(400, 27), t: nb(`Lat ${facts.lat.toFixed(6)}°`) + ' ' + nb(`Long ${facts.lon.toFixed(6)}°`) + acc, c: '#fff', wrap: true });
-  lines.push({ f: F(400, 27), t: formatWhen(facts.when, facts.offset, opts.time), c: '#fff', wrap: true });
-  if (opts.note && String(opts.note).trim()) lines.push({ f: F(400, 27), t: String(opts.note).trim(), c: '#fff', wrap: true });
-  if (brand.show && brand.footer) lines.push({ f: F(400, 27), t: brand.footer, c: '#fff' });
+  if (on.has('title')) lines.push({ f: F(500, 40), t: title, c: st.ink, flag: opts.flags !== false && /India$/.test(title) });
+  if (on.has('address') && place && place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: st.ink, wrap: true, max: 3 });
+  const acc = on.has('accuracy') && facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
+  if (on.has('coords')) lines.push({ f: F(400, 27), t: nb(`Lat ${facts.lat.toFixed(6)}°`) + ' ' + nb(`Long ${facts.lon.toFixed(6)}°`) + acc, c: st.ink, wrap: true });
+  if (on.has('time')) lines.push({ f: F(400, 27), t: formatWhen(facts.when, facts.offset, opts.time), c: st.ink, wrap: true });
+  if (on.has('note') && opts.note && String(opts.note).trim()) lines.push({ f: F(400, 27), t: String(opts.note).trim(), c: st.ink, wrap: true });
+  if (brand.show && brand.footer) lines.push({ f: F(400, 27), t: brand.footer, c: st.ink });
+  if (!lines.length && !on.has('map')) return cv;
+  if (lines.length && lines[lines.length - 1].rule) lines.pop();
 
+  const showMap = on.has('map');
   const layout = mapS => {
-    const boxX = padX + mapS + gap, boxW = W - boxX - padX, inner = boxW - ip * 2;
+    const boxX = padX + (showMap ? mapS + gap : 0), boxW = W - boxX - padX, inner = boxW - ip * 2;
     const laid = []; let h = 20 * U;
     lines.forEach(l => {
       if (l.rule) { laid.push({ rule: true, y: h + 8 * U }); h += 22 * U; return; }
@@ -86,17 +98,20 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
     });
     return { boxX, boxW, inner, laid, h: h + 14 * U };
   };
-  let mapS = 250 * U, L = layout(mapS);
-  const want = Math.min(Math.max(L.h, 230 * U), 300 * U);
-  if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); }
-  const boxH = Math.max(L.h, mapS), boxY = H - padB - boxH;
-  g.fillStyle = 'rgba(0,0,0,.55)'; roundRect(g, L.boxX, boxY, L.boxW, boxH, 14 * U); g.fill();
-  const mapY = H - padB - mapS;
-  if (map) drawMapImage(g, padX, mapY, mapS, map, font);
-  else drawOfflineMap(g, padX, mapY, mapS, (place && place.near) || [], font);
+  let mapS = showMap ? 250 * U : 0, L = layout(mapS);
+  if (showMap) { const want = Math.min(Math.max(L.h, 230 * U), 300 * U); if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); } }
+  const boxH = Math.max(lines.length ? L.h : 0, mapS);
+  const top = st.position === 'top';
+  const boxY = top ? padB + (brand.show && brand.label ? 54 * U : 0) : H - padB - boxH;
+  if (lines.length) { g.fillStyle = st.panel; roundRect(g, L.boxX, boxY, L.boxW, boxH, 14 * U); g.fill(); }
+  const mapY = top ? boxY : H - padB - mapS;
+  if (showMap) {
+    if (map) drawMapImage(g, padX, mapY, mapS, map, font);
+    else drawOfflineMap(g, padX, mapY, mapS, (place && place.near) || [], font);
+  }
   if (brand.show && brand.label) badge(g, L.boxX + L.boxW, boxY - 8 * U, U, brand.label, brand.color, font);
   L.laid.forEach(l => {
-    if (l.rule) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(L.boxX + ip, boxY + l.y, L.inner, Math.max(1, 2 * U)); return; }
+    if (l.rule) { g.fillStyle = st.muted; g.globalAlpha = 0.4; g.fillRect(L.boxX + ip, boxY + l.y, L.inner, Math.max(1, 2 * U)); g.globalAlpha = 1; return; }
     g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     let t = l.t;
     while (g.measureText(t).width > L.inner - (l.flag ? l.size * 1.7 : 0) && t.length > 4) t = t.slice(0, -2) + '…';
@@ -106,14 +121,25 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
   return cv;
 }
 
+const MIME = { jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png' };
+
 /**
- * Encode a stamped canvas as JPEG with EXIF GPS, time and description tags.
- * Returns { blob, fileName }.
+ * Encode a stamped canvas. JPEG gets EXIF GPS, time and description tags unless exif is false;
+ * WebP and PNG carry no EXIF. Returns { blob, fileName, type }.
  */
-export async function encodeJpeg(cv, facts, place, { quality = 0.92, software = 'geo-tagger', fileSuffix = 'geotag' } = {}) {
-  const blob = await new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('Could not encode the photo'))), 'image/jpeg', quality));
+export async function encodeImage(cv, facts, place, { format = 'jpeg', quality = 0.92, exif = true, software = 'geo-tagger', fileSuffix = 'geotag' } = {}) {
+  const type = MIME[String(format).toLowerCase()] || 'image/jpeg';
+  const q = Math.min(1, Math.max(0.1, +quality || 0.92));
+  const blob = await new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('Could not encode the photo'))), type, q));
+  const actual = blob.type || type; // a browser that can't write WebP falls back to PNG
+  const ext = actual === 'image/webp' ? 'webp' : actual === 'image/png' ? 'png' : 'jpg';
+  const fileName = fileNameFor(facts.when, fileSuffix, ext);
+  if (actual !== 'image/jpeg' || exif === false) return { blob, fileName, type: actual };
   const jpeg = new Uint8Array(await blob.arrayBuffer());
   const withDesc = { ...facts, desc: (place && place.desc && place.desc.line ? place.desc.line + ' - ' : '') + `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}` };
   const out = insertExif(jpeg, buildExif(withDesc, cv.width, cv.height, software));
-  return { blob: new Blob([out], { type: 'image/jpeg' }), fileName: fileNameFor(facts.when, fileSuffix) };
+  return { blob: new Blob([out], { type: 'image/jpeg' }), fileName, type: 'image/jpeg' };
 }
+
+/** JPEG with EXIF. Kept for compatibility; same as encodeImage with format 'jpeg'. */
+export function encodeJpeg(cv, facts, place, opts = {}) { return encodeImage(cv, facts, place, { ...opts, format: 'jpeg' }); }

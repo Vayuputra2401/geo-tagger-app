@@ -17,17 +17,28 @@
     },
     "./element.js": "./src/element.js",
     "./geo/*": "./geo/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./react": {
+      "types": "./src/react.d.ts",
+      "default": "./src/react.js"
+    },
+    "./vue": {
+      "types": "./src/vue.d.ts",
+      "default": "./src/vue.js"
+    }
   },
   "files": [
     "src",
     "geo",
     "README.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "CHANGELOG.md"
   ],
   "sideEffects": [
-    "./src/element.js"
+    "./src/element.js",
+    "./src/react.js",
+    "./src/vue.js"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -43,7 +54,10 @@
     "web-component",
     "geolocation",
     "map",
-    "timestamp"
+    "timestamp",
+    "react",
+    "vue",
+    "custom-element"
   ],
   "homepage": "https://vayuputra2401.github.io/geo-tagger-app/",
   "repository": {
@@ -56,5 +70,21 @@
   "license": "Apache-2.0",
   "engines": {
     "node": ">=18"
+  },
+  "peerDependencies": {
+    "react": ">=17",
+    "vue": ">=3.2"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -30,7 +30,7 @@ export function osmResolver({ endpoint = 'https://nominatim.openstreetmap.org/re
 }
 
 let gmLoad = null;
-function loadGoogleMaps(key) {
+function loadGoogleMaps(key, language) {
   if (globalThis.google && google.maps && google.maps.importLibrary) return Promise.resolve(google.maps);
   if (gmLoad) return gmLoad;
   gmLoad = new Promise((res, rej) => {
@@ -39,7 +39,8 @@ function loadGoogleMaps(key) {
     const prevAuth = globalThis.gm_authFailure;
     globalThis.gm_authFailure = () => { rej(new Error('auth')); if (typeof prevAuth === 'function') prevAuth(); };
     const sc = document.createElement('script');
-    sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=${cb}`;
+    sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=${cb}` +
+      (language ? `&language=${encodeURIComponent(language)}` : '');
     sc.async = true;
     sc.onerror = () => rej(new Error('load'));
     document.head.appendChild(sc);
@@ -52,7 +53,7 @@ function loadGoogleMaps(key) {
  * Google Maps Geocoder through the Maps JavaScript API. Needs your own key, restricted to your
  * site's address and to the Maps JavaScript and Geocoding APIs. The key is never stored by this library.
  */
-export function googleResolver({ key }) {
+export function googleResolver({ key, language }) {
   let off = false;
   return {
     name: 'Google Maps',
@@ -60,7 +61,7 @@ export function googleResolver({ key }) {
     async resolve(lat, lon) {
       if (!key || off) return null;
       try {
-        const maps = await withTimeout(loadGoogleMaps(key), 9000);
+        const maps = await withTimeout(loadGoogleMaps(key, language), 9000);
         const { Geocoder } = await withTimeout(maps.importLibrary('geocoding'), 6000);
         const r = await withTimeout(new Geocoder().geocode({ location: { lat, lng: lon } }), 8000);
         const list = (r && r.results) || [];

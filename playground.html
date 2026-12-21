@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1917">
+<title>Geo Tagger playground: try every setting and copy the code</title>
+<meta name="description" content="Try every setting of the geo-tagger camera element live and copy the HTML, React or Vue code.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0f0e;--chrome:#1a1917;--ink:#ecebe6;--soft:#9b978e;--line:#2e2c29;--field:#141412;--accent:#ff6a1a;--accent-ink:#1d0e04}
+*{box-sizing:border-box}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.5 Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:18px;font-weight:600}
+header nav{display:flex;gap:16px;margin-left:auto;font-size:14px}
+a{color:var(--ink);text-underline-offset:3px}
+main{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+main > *{min-width:0}
+@media (min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.side{position:sticky;top:0;max-height:100vh;overflow:auto;border-left:1px solid var(--line)}}
+section{padding:18px 16px 22px;border-bottom:1px solid var(--line)}
+h2{margin:0 0 4px;font-size:16px;font-weight:600}
+p.tip{margin:0 0 12px;color:var(--soft);font-size:14px;max-width:44em}
+canvas#preview{display:block;width:100%;height:auto;border-radius:4px;background:#000}
+geo-tagger{display:grid;height:min(78vh,720px);border:1px solid var(--line);border-radius:4px;--gt-radius:4px}
+fieldset{border:0;margin:0 0 16px;padding:0}
+legend{padding:0;margin:0 0 6px;font-size:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+label{display:grid;gap:3px;font-size:13px;color:var(--soft)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;min-height:32px}
+input[type=text],input[type=number],select{font-size:15px;font-family:inherit;padding:8px 10px;border-radius:4px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
+input[type=color]{width:100%;height:38px;padding:2px;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.fields{display:flex;flex-wrap:wrap;gap:2px 14px}
+.code{position:relative}
+.tabs{display:flex;gap:4px;margin-bottom:8px}
+.tabs button,.copy{min-height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--soft);font-weight:500;font-size:14px;font-family:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:#5a5650}
+.copy{position:absolute;right:8px;top:52px;background:var(--chrome);color:var(--ink)}
+pre{margin:0;padding:14px;overflow:auto;background:var(--field);border:1px solid var(--line);border-radius:4px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d9d6cf;white-space:pre}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Geo Tagger playground</h1>
+  <nav><a href="./">The app</a><a href="https://github.com/Vayuputra2401/geo-tagger-app" target="_blank" rel="noopener">GitHub</a></nav>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Stamp preview</h2>
+      <p class="tip">Drawn with sample values on a plain background, so you can see each setting without a camera. Real photos use the live GPS and time.</p>
+      <canvas id="preview" width="1600" height="1200" aria-label="Preview of the stamp with the current settings"></canvas>
+    </section>
+    <section>
+      <h2>Live camera</h2>
+      <p class="tip">The real element with the same settings. It asks for the camera and your location when you open it.</p>
+      <geo-tagger id="cam" no-share></geo-tagger>
+    </section>
+    <section class="code">
+      <h2>Code</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-kind="html">HTML</button>
+        <button role="tab" aria-selected="false" data-kind="react">React</button>
+        <button role="tab" aria-selected="false" data-kind="vue">Vue</button>
+      </div>
+      <button class="copy" id="copy">Copy</button>
+      <pre id="code"></pre>
+    </section>
+  </div>
+
+  <form class="side" id="form" autocomplete="off">
+    <section>
+      <fieldset>
+        <legend>What the stamp shows</legend>
+        <div class="fields" id="fields"></div>
+      </fieldset>
+      <fieldset class="grid">
+        <legend>Stamp layout</legend>
+        <label>Position<select name="stampPosition"><option value="">Bottom</option><option value="top">Top</option></select></label>
+        <label>Size <input type="range" name="stampScale" min="0.6" max="1.6" step="0.1" value="1"></label>
+        <label>Date<select name="dateFormat"><option value="">Day/month/year</option><option value="mdy">Month/day/year</option><option value="ymd">Year-month-day</option></select></label>
+        <label>Clock<select name="clock"><option value="">12-hour</option><option value="24">24-hour</option></select></label>
+        <label>Language<select name="lang"><option value="">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="ta">Tamil</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ja">Japanese</option></select></label>
+        <label>Caption line<input type="text" name="caption" value="" placeholder="Site or company name"></label>
+      </fieldset>
+      <fieldset class="grid">
+        <legend>Branding</legend>
+        <label class="chk" style="grid-column:1/-1"><input type="checkbox" name="noBranding"> Hide the badge and footer</label>
+        <label>Badge text<input type="text" name="brandingLabel" placeholder="Geo Tagger"></label>
+        <label>Footer line<input type="text" name="brandingFooter" placeholder="Captured with Geo Tagger"></label>
+      </fieldset>
+      <fieldset class="grid">
+        <legend>Colours</legend>
+        <label>Stamp panel<input type="color" name="stampPanel" value="#000000"></label>
+        <label>Panel opacity <input type="range" name="stampOpacity" min="0.2" max="1" step="0.05" value="0.55"></label>
+        <label>Stamp text<input type="color" name="stampInk" value="#ffffff"></label>
+        <label>Badge<input type="color" name="stampBadge" value="#16a34a"></label>
+        <label>Camera accent<input type="color" name="accent" value="#ff6a1a"></label>
+      </fieldset>
+      <fieldset class="grid">
+        <legend>File and privacy</legend>
+        <label>Format<select name="format"><option value="">JPEG</option><option value="webp">WebP</option><option value="png">PNG</option></select></label>
+        <label>Quality <input type="range" name="quality" min="0.5" max="1" step="0.02" value="0.92"></label>
+        <label class="chk"><input type="checkbox" name="noExif"> No EXIF tags</label>
+        <label class="chk"><input type="checkbox" name="offline"> Offline mode</label>
+        <label>Timer (seconds)<input type="number" name="timer" min="0" max="60" value="0"></label>
+        <label>Camera<select name="facing"><option value="">Back</option><option value="user">Front</option></select></label>
+      </fieldset>
+      <p class="tip">EXIF tags are written into JPEG only. Offline mode keeps the position on the device: addresses then come from the built-in India Post list.</p>
+    </section>
+  </form>
+</main>
+
+<script type="module">
+import './src/element.js';
+import { renderStamp, STAMP_FIELDS } from './src/stamp.js';
+
+const $ = id => document.getElementById(id);
+const form = $('form'), cam = $('cam');
+const LABELS = { caption: 'Caption', title: 'Place name', address: 'Address', coords: 'Coordinates', accuracy: 'Accuracy', time: 'Date and time', note: 'Note', map: 'Map', branding: 'Branding' };
+STAMP_FIELDS.forEach(f => {
+  const l = document.createElement('label'); l.className = 'chk';
+  const i = document.createElement('input'); i.type = 'checkbox'; i.name = 'field'; i.value = f; i.checked = true;
+  l.append(i, ' ' + LABELS[f]); $('fields').appendChild(l);
+});
+
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+function state() {
+  const f = new FormData(form), v = k => (f.get(k) || '').toString().trim();
+  const fields = f.getAll('field');
+  return {
+    attrs: {
+      'stamp-fields': fields.length === STAMP_FIELDS.length ? '' : fields.join(','),
+      'stamp-position': v('stampPosition'), 'stamp-scale': v('stampScale') === '1' ? '' : v('stampScale'),
+      'date-format': v('dateFormat'), clock: v('clock'), lang: v('lang'),
+      'branding-label': v('brandingLabel'), 'branding-footer': v('brandingFooter'),
+      format: v('format'), quality: v('quality') === '0.92' ? '' : v('quality'),
+      timer: v('timer') === '0' ? '' : v('timer'), facing: v('facing')
+    },
+    bools: { 'no-branding': !!f.get('noBranding'), 'no-exif': !!f.get('noExif'), offline: !!f.get('offline') },
+    caption: v('caption'),
+    css: {
+      '--gt-stamp-panel': v('stampPanel') === '#000000' && v('stampOpacity') === '0.55' ? '' : hexA(v('stampPanel'), v('stampOpacity')),
+      '--gt-stamp-ink': v('stampInk') === '#ffffff' ? '' : v('stampInk'),
+      '--gt-stamp-badge': v('stampBadge') === '#16a34a' ? '' : v('stampBadge'),
+      '--gt-accent': v('accent') === '#ff6a1a' ? '' : v('accent')
+    },
+    raw: { fields, scale: +v('stampScale'), position: v('stampPosition') || 'bottom', panel: hexA(v('stampPanel'), v('stampOpacity')),
+      ink: v('stampInk'), badge: v('stampBadge'), dateOrder: v('dateFormat') || 'dmy', hour12: v('clock') !== '24', locale: v('lang') || 'en',
+      noBranding: !!f.get('noBranding'), label: v('brandingLabel'), footer: v('brandingFooter') }
+  };
+}
+
+// ---- stamp preview with sample values ----
+const sample = { lat: 12.971599, lon: 77.594566, acc: 6, when: '2026:12:21 15:04:05', offset: '+05:30' };
+const place = { desc: { title: 'Bengaluru, Karnataka, India', line: 'MG Road, Shanthala Nagar, Bengaluru, Karnataka 560001, India' }, near: [] };
+const bg = document.createElement('canvas'); bg.width = 1600; bg.height = 1200;
+{
+  const g = bg.getContext('2d');
+  g.fillStyle = '#8fa9bd'; g.fillRect(0, 0, 1600, 620);
+  g.fillStyle = '#5f6f57'; g.fillRect(0, 620, 1600, 580);
+  g.fillStyle = '#c9c2b4'; g.fillRect(520, 300, 560, 420); g.fillStyle = '#7d4f3a'; g.fillRect(740, 520, 120, 200);
+}
+function drawPreview(s) {
+  const r = s.raw;
+  const branding = { show: !r.noBranding };
+  if (r.label) branding.label = r.label; if (r.footer) branding.footer = r.footer; if (r.badge) branding.color = r.badge;
+  const cv = renderStamp(bg, sample, place, null, {
+    caption: s.caption ? [{ text: s.caption, style: 'title' }] : [], branding, font: 'Inter, system-ui, sans-serif',
+    time: { dateOrder: r.dateOrder, hour12: r.hour12, locale: r.locale }, fields: r.fields,
+    style: { panel: r.panel, ink: r.ink, scale: r.scale, position: r.position }
+  });
+  $('preview').getContext('2d').drawImage(cv, 0, 0);
+}
+
+// ---- apply to the live element ----
+function apply(s) {
+  for (const [k, v] of Object.entries(s.attrs)) { if (v) cam.setAttribute(k, v); else cam.removeAttribute(k); }
+  for (const [k, v] of Object.entries(s.bools)) cam.toggleAttribute(k, v);
+  for (const [k, v] of Object.entries(s.css)) { if (v) cam.style.setProperty(k, v); else cam.style.removeProperty(k); }
+  cam.caption = s.caption ? [{ text: s.caption, style: 'title' }] : [];
+}
+
+// ---- code ----
+let kind = 'html';
+const camel = k => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+function code(s) {
+  const attrs = Object.entries(s.attrs).filter(([, v]) => v);
+  const bools = Object.entries(s.bools).filter(([, v]) => v).map(([k]) => k);
+  const css = Object.entries(s.css).filter(([, v]) => v);
+  const lit = t => "'" + t.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  const cap = s.caption ? `[{ text: ${lit(s.caption)}, style: 'title' }]` : '';
+  if (kind === 'html') {
+    const a = [...attrs.map(([k, v]) => `${k}="${v.replace(/"/g, '&quot;')}"`), ...bools].map(x => '\n  ' + x).join('');
+    const style = ['height: 100vh', ...css.map(([k, v]) => `${k}: ${v}`)].join('; ');
+    return `<script type="module" src="https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js"><\/script>\n\n` +
+      `<geo-tagger${a}\n  style="${style}"></geo-tagger>\n\n<script type="module">\n  const cam = document.querySelector('geo-tagger');\n` +
+      (cap ? `  cam.caption = ${cap};\n` : '') +
+      `  cam.addEventListener('geotag-stamped', (e) => {\n    const { blob, fileName, facts, place } = e.detail;\n    // upload blob, or let people tap Save\n  });\n<\/script>`;
+  }
+  const num = new Set(['timer', 'stamp-scale', 'quality']);
+  const style = css.length ? `{ height: '100vh', ${css.map(([k, v]) => `'${k}': '${v}'`).join(', ')} }` : `{ height: '100vh' }`;
+  if (kind === 'react') {
+    const props = [...attrs.map(([k, v]) => num.has(k) ? `${camel(k)}={${v}}` : `${camel(k)}="${v}"`), ...bools.map(camel),
+      ...(cap ? [`caption={${cap}}`] : []), `style={${style}}`, `onStamped={(r) => upload(r.blob, r.fileName)}`];
+    return `import { GeoTagger } from 'geo-tagger/react';\n\nexport function Camera() {\n  return (\n    <GeoTagger\n${props.map(p => '      ' + p).join('\n')}\n    />\n  );\n}`;
+  }
+  const props = [...attrs.map(([k, v]) => num.has(k) ? `:${k}="${v}"` : `${k}="${v}"`), ...bools,
+    ...(cap ? [`:caption="${cap.replace(/"/g, '&quot;')}"`] : []), `:style="${style.replace(/"/g, '&quot;')}"`, `@stamped="(r) => upload(r.blob, r.fileName)"`];
+  return `<script setup>\nimport { GeoTagger } from 'geo-tagger/vue';\n<\/script>\n\n<template>\n  <GeoTagger\n${props.map(p => '    ' + p).join('\n')}\n  />\n</template>`;
+}
+
+function update() { const s = state(); drawPreview(s); apply(s); $('code').textContent = code(s); }
+form.addEventListener('input', update);
+form.addEventListener('submit', e => e.preventDefault());
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  kind = b.dataset.kind;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  update();
+}));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
+  catch (e) { $('copy').textContent = 'Select and copy'; }
+  setTimeout(() => { $('copy').textContent = 'Copy'; }, 1800);
+});
+document.fonts.ready.then(update);
+update();
+</script>
+</body>
+</html>

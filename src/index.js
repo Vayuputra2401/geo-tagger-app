@@ -9,6 +9,6 @@ export {
   inIndia, cellKeys, nearest, describeNear
 } from './address.js';
 export { loadMap, drawMapImage, drawOfflineMap, OSM_TILES } from './map.js';
-export { renderStamp, encodeJpeg, DEFAULT_BRANDING } from './stamp.js';
+export { renderStamp, encodeImage, encodeJpeg, DEFAULT_BRANDING, DEFAULT_STAMP_STYLE, STAMP_FIELDS } from './stamp.js';
 export { readExif, photoFacts, buildExif, insertExif, gpsFromFix } from './exif.js';
 export { parseWhen, formatWhen, exifStamp, deviceOffset, fileNameFor } from './time.js';

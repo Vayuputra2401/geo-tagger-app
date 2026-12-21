@@ -22,11 +22,16 @@ export function exifStamp(dt) {
 
 /**
  * Human-readable time for the stamp: "Monday, 21/12/2026 3:04 PM GMT +05:30".
- * opts.hour12 (default true) and opts.dateOrder ('dmy' default, 'mdy' or 'ymd').
+ * opts.hour12 (default true), opts.dateOrder ('dmy' default, 'mdy' or 'ymd') and opts.locale
+ * (a BCP 47 tag such as 'hi' or 'fr' for the weekday name; English by default).
  */
 export function formatWhen(when, offset, opts = {}) {
   const t = parseWhen(when); if (!t) return '';
-  const day = DAYS[new Date(Date.UTC(t.y, t.mo - 1, t.d)).getUTCDay()];
+  const utc = new Date(Date.UTC(t.y, t.mo - 1, t.d));
+  let day = DAYS[utc.getUTCDay()];
+  if (opts.locale && !/^en\b/i.test(opts.locale)) {
+    try { day = new Intl.DateTimeFormat(opts.locale, { weekday: 'long', timeZone: 'UTC' }).format(utc); } catch (e) { /* unknown locale: keep English */ }
+  }
   const order = opts.dateOrder || 'dmy';
   const date = order === 'mdy' ? `${pad(t.mo)}/${pad(t.d)}/${t.y}` : order === 'ymd' ? `${t.y}-${pad(t.mo)}-${pad(t.d)}` : `${pad(t.d)}/${pad(t.mo)}/${t.y}`;
   const clock = opts.hour12 === false ? `${pad(t.h)}:${pad(t.mi)}` : `${t.h % 12 || 12}:${pad(t.mi)} ${t.h < 12 ? 'AM' : 'PM'}`;
@@ -34,7 +39,7 @@ export function formatWhen(when, offset, opts = {}) {
 }
 
 /** File name for a stamped photo, "20261221_150405_geotag.jpg". */
-export function fileNameFor(when, suffix = 'geotag') {
+export function fileNameFor(when, suffix = 'geotag', ext = 'jpg') {
   const t = parseWhen(when);
-  return t ? `${t.y}${pad(t.mo)}${pad(t.d)}_${pad(t.h)}${pad(t.mi)}${pad(t.s)}_${suffix}.jpg` : `${suffix}.jpg`;
+  return t ? `${t.y}${pad(t.mo)}${pad(t.d)}_${pad(t.h)}${pad(t.mi)}${pad(t.s)}_${suffix}.${ext}` : `${suffix}.${ext}`;
 }

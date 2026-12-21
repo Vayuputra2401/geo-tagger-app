@@ -3,266 +3,206 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1217">
-<meta name="referrer" content="no-referrer-when-downgrade">
-<title>Geo stamp camera</title>
+<meta name="theme-color" content="#0b0d10">
+<meta name="description" content="A free, open-source camera that stamps photos with your live GPS position, address, map and time. Runs in the browser; nothing to install.">
+<title>Geo Tagger — GPS map camera in your browser</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e9ecf2);--soft:light-dark(#5b6270,#a3abba);--line:light-dark(#dde1e8,#2a303b);--panel:light-dark(#f4f6f9,#171b22);--pr:light-dark(#0b4f8a,#5aa3e6);--prink:light-dark(#fff,#0b1420);--red:#c1121f;--ok:light-dark(#1d7a3a,#5cc77e)}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-main{max-width:760px;margin:0 auto;padding:16px 16px 48px}
-h1{font-size:28px;line-height:1.1;margin:4px 0 4px;font-weight:700}
-.sub{color:var(--soft);margin:0 0 12px}
-.loc{display:flex;gap:8px;align-items:center;font-size:15px;margin:0 0 10px;color:var(--soft)}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:none}
-.dot.ok{background:var(--ok)}
-.stage{position:relative;background:#000;border:1px solid var(--line);border-radius:14px;min-height:50vh;display:grid;place-items:center;overflow:hidden}
-.stage video,.stage img{width:100%;height:auto;display:block}
-.stage video.mirror{transform:scaleX(-1)}
-.count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(40vw,220px)/1 Inter,system-ui,sans-serif;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);pointer-events:none}
-.empty{color:#c9cfda;text-align:center;padding:24px;max-width:420px}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
-button,label.btn{font:600 16px Inter,system-ui,sans-serif;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-button.pri{background:var(--pr);color:var(--prink);border-color:transparent}
-button.shutter{flex:1 1 100%;justify-content:center;min-height:56px;font-size:18px}
-button:disabled{opacity:.5;cursor:default}
+:root{color-scheme:dark;--bg:#0b0d10;--ink:#f4f6f8;--soft:#a7afbb;--line:rgba(255,255,255,.12);--panel:#14181d;--field:#1b2027;--accent:#22c55e;--accent-ink:#04210f;--bad:#ef4444}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+geo-tagger{position:fixed;inset:0;height:100dvh;--gt-font:Inter,system-ui,sans-serif}
 [hidden]{display:none!important}
-button:focus-visible,label.btn:focus-within,input:focus-visible{outline:3px solid var(--pr);outline-offset:2px}
-input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
-.msg{border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--panel);border-left:4px solid var(--pr)}
-.msg.bad{border-left-color:var(--red)}
+dialog{width:100%;max-width:640px;max-height:88dvh;margin:auto auto 0;padding:0;border:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink);overflow:hidden}
+dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+@media (min-width:700px){dialog{margin:auto;border-radius:22px}}
+.sh{display:flex;align-items:center;gap:12px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+.sh h2{margin:0;font-size:19px;flex:1}
+.close{width:40px;height:40px;border-radius:50%;border:0;background:var(--field);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.body{overflow:auto;max-height:calc(88dvh - 66px);padding:6px 18px max(24px,env(safe-area-inset-bottom))}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:transparent}
+section{padding-top:8px}
+h3{font-size:15px;margin:16px 0 6px}
+p.tip{font-size:14px;color:var(--soft);margin:6px 0 10px}
+label.f{display:grid;gap:5px;margin-top:12px}
+label.f span{font-size:13px;color:var(--soft)}
+input[type=text],input[type=password],textarea,select{font:16px Inter,system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
+textarea{resize:vertical}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;margin-top:8px;padding:10px 14px;border-radius:12px;background:var(--field);cursor:pointer}
+.sw input{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:#3a414c;position:relative;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked{background:var(--accent)}
+.sw input:checked::after{transform:translateX(18px)}
+.sw small{display:block;color:var(--soft);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.sw:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.msg{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--field);border-left:4px solid var(--accent);font-size:14px}
+.msg.bad{border-left-color:var(--bad)}
 .msg:empty{display:none}
-dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 12px;margin:12px 0}
-dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
-details{border:1px solid var(--line);border-radius:14px;padding:4px 16px 14px;margin-top:20px}
-summary{font-weight:600;padding:10px 0;cursor:pointer}
-.f{display:grid;gap:4px;margin-top:10px}
-.f span{font-size:14px;color:var(--soft)}
-.f input[type=text]{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-.chk{display:flex;gap:10px;align-items:center;margin-top:8px;min-height:44px}
-.chk input{width:22px;height:22px}
-.tip{font-size:14px;color:var(--soft);margin-top:18px}
-.f select{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
-.f textarea{font:16px Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;resize:vertical}
-.plist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
-.plist li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel)}
+.plist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.plist li{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .plist b{display:block}
 .plist .a{overflow-wrap:anywhere}
 .plist .m{font-size:13px;color:var(--soft)}
-.plist .row{margin:8px 0 0}
-.plist button{min-height:40px;font-size:15px}
+.plist .row{margin-top:8px}
+.plist .btn{min-height:38px;font-size:14px}
+a{color:var(--accent)}
+.about p{color:var(--soft);font-size:14px}
 </style>
 </head>
 <body>
-<main>
-<h1>Geo stamp camera</h1>
-<p class="sub">Takes a photo and stamps it with your phone's live GPS position and the time it was taken.</p>
-<p class="loc" aria-live="polite"><span class="dot" id="dot"></span><span id="locText">Waiting for location permission…</span></p>
+<geo-tagger id="cam" settings-button file-suffix="geostamp"></geo-tagger>
 
-<div class="stage" id="stage">
-  <video id="video" playsinline muted autoplay hidden></video>
-  <div class="count" id="count" aria-live="assertive" hidden></div>
-  <div class="empty" id="empty">Tap <b>Start camera</b> and allow camera and location access.</div>
-</div>
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="sh"><h2 id="setTitle">Settings</h2><button class="close" id="closeSet" aria-label="Close">×</button></div>
+  <div class="body">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="tCaption" id="bCaption">Caption</button>
+      <button role="tab" aria-selected="false" aria-controls="tPlaces" id="bPlaces">Saved places</button>
+      <button role="tab" aria-selected="false" aria-controls="tMaps" id="bMaps">Maps &amp; privacy</button>
+      <button role="tab" aria-selected="false" aria-controls="tAbout" id="bAbout">About</button>
+    </div>
 
-<div class="row" id="camRow">
-  <button class="pri" id="start">Start camera</button>
-  <button class="pri shutter" id="shoot" hidden disabled>Take photo</button>
-  <button id="flip" hidden>Switch to front camera</button>
-  <button id="timer" hidden aria-label="Self-timer">Timer: off</button>
-</div>
-<div class="row" id="resRow" hidden>
-  <button class="pri" id="save">Download</button>
-  <button id="share" hidden>Share</button>
-  <button id="retake">Retake</button>
-</div>
-<div class="msg" id="msg"></div>
-<dl id="facts" hidden></dl>
+    <section id="tCaption" role="tabpanel" aria-labelledby="bCaption">
+      <p class="tip">Optional lines printed above the address, for example a business name for site or office photos.</p>
+      <label class="sw"><span>Add these lines to the stamp</span><input type="checkbox" id="useCo" checked></label>
+      <label class="f"><span>Name (printed in bold)</span><input type="text" id="coName" autocomplete="off" placeholder="Company or site name"></label>
+      <label class="f"><span>Registration number (optional, e.g. CIN)</span><input type="text" id="coCin" autocomplete="off"></label>
+      <label class="f"><span>Tax ID (optional, e.g. GSTIN)</span><input type="text" id="coGst" autocomplete="off"></label>
+      <label class="f"><span>Address line (optional)</span><input type="text" id="coAddr" autocomplete="off"></label>
+      <label class="f"><span>Note under the time (optional)</span><input type="text" id="coNote" autocomplete="off"></label>
+      <div class="row"><button class="btn pri" id="restamp" disabled>Update the current photo</button></div>
+      <p class="tip">Stored on this device only.</p>
+    </section>
 
-<details id="co">
-  <summary>Company caption</summary>
-  <label class="chk"><input type="checkbox" id="useCo" checked> Add company details to the stamp</label>
-  <label class="f"><span>Company name</span><input type="text" id="coName" autocomplete="off"></label>
-  <label class="f"><span>CIN</span><input type="text" id="coCin" autocomplete="off"></label>
-  <label class="f"><span>GSTIN</span><input type="text" id="coGst" autocomplete="off"></label>
-  <label class="f"><span>Registered office</span><input type="text" id="coAddr" autocomplete="off"></label>
-  <label class="f"><span>Note (optional)</span><input type="text" id="coNote" autocomplete="off"></label>
-  <button id="restamp" style="margin-top:14px" disabled>Update the stamp</button>
-  <p class="tip">These details stay on this phone only.</p>
-</details>
+    <section id="tPlaces" role="tabpanel" aria-labelledby="bPlaces" hidden>
+      <p class="tip">Stand at the place, type its name and full address, then tap Save this spot. A photo taken within about 100 m of a saved place prints your address. Coordinates, time and the photo's GPS tags always come from the live GPS.</p>
+      <label class="f"><span>Name</span><input type="text" id="spName" autocomplete="off" placeholder="Office"></label>
+      <label class="f"><span>Full address</span><textarea id="spAddr" rows="3" autocomplete="off"></textarea></label>
+      <label class="sw" id="spMoveRow" hidden><span>Also move it to where I am now</span><input type="checkbox" id="spMove"></label>
+      <div class="row"><button class="btn pri" id="spSave">Save this spot</button><button class="btn" id="spCancel" hidden>Cancel</button></div>
+      <div class="msg" id="spMsg"></div>
+      <ul class="plist" id="spList"></ul>
+      <p class="tip">Saved places stay on this device only.</p>
+    </section>
 
-<details id="sp">
-  <summary>Saved places</summary>
-  <p class="tip" style="margin-top:4px">Stand at the place, type its name and full address, then tap Save this spot. The app records where your phone is right now. A photo taken within about 100 m of a saved place shows your saved address. Lat, Long, time and the photo's GPS data always come from the live GPS.</p>
-  <label class="f"><span>Name</span><input type="text" id="spName" autocomplete="off" placeholder="Office"></label>
-  <label class="f"><span>Full address</span><textarea id="spAddr" rows="3" autocomplete="off"></textarea></label>
-  <label class="chk" id="spMoveRow" hidden><input type="checkbox" id="spMove"> Also move it to where I am now</label>
-  <div class="row"><button class="pri" id="spSave">Save this spot</button><button id="spCancel" hidden>Cancel</button></div>
-  <div class="msg" id="spMsg"></div>
-  <ul class="plist" id="spList"></ul>
-  <p class="tip">Saved places stay on this phone only.</p>
-</details>
+    <section id="tMaps" role="tabpanel" aria-labelledby="bMaps" hidden>
+      <label class="sw"><span>Offline mode<small>Never send your position to a map or address service. The stamp uses the offline India Post list and a drawn map.</small></span><input type="checkbox" id="offline"></label>
+      <h3>Google Maps (optional)</h3>
+      <p class="tip">Paste your own Google Maps API key for satellite maps and Google addresses. It is kept in this browser only and sent only to Google. Restrict it in Google Cloud to this site's address and to the Maps Static, Maps JavaScript and Geocoding APIs. Without a key, OpenStreetMap is used.</p>
+      <label class="f"><span>API key</span><input type="password" id="gkKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key here"></label>
+      <label class="f"><span>Map look</span><select id="gkType"><option value="hybrid">Satellite with road names</option><option value="satellite">Satellite</option><option value="roadmap">Road map</option><option value="terrain">Terrain</option></select></label>
+      <div class="row"><button class="btn pri" id="gkSave">Save</button><button class="btn" id="gkClear">Remove key</button></div>
+      <div class="msg" id="gkMsg"></div>
+    </section>
 
-<details id="gk">
-  <summary>Google Maps key</summary>
-  <p class="tip" style="margin-top:4px">Paste your own Google Maps API key to get the Google satellite map and Google addresses. It stays on this phone only and is never sent anywhere except to Google. Leave it empty to use OpenStreetMap.</p>
-  <label class="f"><span>API key</span><input type="password" id="gkKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key here"></label>
-  <label class="f"><span>Map look</span><select id="gkType"><option value="hybrid">Satellite with road names</option><option value="satellite">Satellite</option><option value="roadmap">Road map</option><option value="terrain">Terrain</option></select></label>
-  <div class="row"><button class="pri" id="gkSave">Save key</button><button id="gkClear">Clear key</button></div>
-  <div class="msg" id="gkMsg"></div>
-</details>
-
-<details>
-  <summary>Other ways to add a photo</summary>
-  <p class="tip" style="margin-top:4px">These use the GPS and time your camera app saved inside the photo, so turn on Location tags in its settings first. A photo with no saved GPS gets no stamp.</p>
-  <div class="row">
-    <label class="btn"><input type="file" id="take" accept="image/jpeg,image/*" capture="environment">Phone camera app</label>
-    <label class="btn"><input type="file" id="pick" accept="image/jpeg,image/*">Choose from gallery</label>
+    <section id="tAbout" role="tabpanel" aria-labelledby="bAbout" class="about" hidden>
+      <h3>Honest by design</h3>
+      <p>The position and time come only from your device at the moment you take the photo, or from the GPS your camera saved inside a photo file. They can't be typed or edited.</p>
+      <h3>Privacy</h3>
+      <p>Photos never leave your device. To print an address and map, the coordinates are sent to OpenStreetMap (or Google, if you add a key). Turn on Offline mode to keep even that on the device.</p>
+      <h3>Open source</h3>
+      <p>Free under the Apache 2.0 licence. Use the camera on your own site with one script tag, report a bug or send a pull request on <a href="https://github.com/Vayuputra2401/geo-tagger-app" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p>Map data © OpenStreetMap contributors. Post office data: India Post, Open Government Data Platform India.</p>
+    </section>
   </div>
-</details>
+</dialog>
 
-<p class="tip">Location comes only from your phone's GPS at the moment you take the photo, or from the GPS saved in a photo file. It can't be typed or changed. Addresses come from Google Maps when your key allows it, otherwise from OpenStreetMap, otherwise from the nearest India Post office. A saved place's address is used when you're at it.</p>
-</main>
-<script src="core.js"></script>
-<script>
-{
+<script type="module">
+import './src/element.js';
+
 const $ = id => document.getElementById(id);
-const KEY = 'geostamp-company-v1';
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-['coName', 'coCin', 'coGst', 'coAddr', 'coNote'].forEach(k => { $(k).value = saved[k] || ''; });
-$('useCo').checked = saved.useCo ?? true;
-if (saved.coName) $('co').open = true;
-function persist() {
-  const o = { useCo: $('useCo').checked };
-  ['coName', 'coCin', 'coGst', 'coAddr', 'coNote'].forEach(k => o[k] = $(k).value);
-  try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
-}
-['coName', 'coCin', 'coGst', 'coAddr', 'coNote', 'useCo'].forEach(k => $(k).addEventListener('change', persist));
+const cam = $('cam');
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
 
-// ---- Google Maps key, kept in this phone's storage only ----
-const GKEY = 'geostamp-mapskey-v1', GTYPE = 'geostamp-maptype-v1';
-function mapsKey() { try { return (localStorage.getItem(GKEY) || '').trim(); } catch (e) { return ''; } }
-function mapsType() { let t = ''; try { t = localStorage.getItem(GTYPE) || ''; } catch (e) {} return ['roadmap', 'satellite', 'hybrid', 'terrain'].includes(t) ? t : 'hybrid'; }
+// ---- settings sheet ----
+const dlg = $('settings');
+cam.addEventListener('geotag-settings', () => dlg.showModal());
+$('closeSet').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+const tabs = ['Caption', 'Places', 'Maps', 'About'];
+tabs.forEach(t => $('b' + t).addEventListener('click', () => tabs.forEach(u => {
+  $('b' + u).setAttribute('aria-selected', String(u === t)); $('t' + u).hidden = u !== t;
+})));
+
+// ---- caption (same storage key as earlier versions, so saved details carry over) ----
+const CO = 'geostamp-company-v1', coKeys = ['coName', 'coCin', 'coGst', 'coAddr', 'coNote'];
+let co = {}; try { co = JSON.parse(store.get(CO, '{}')); } catch (e) {}
+coKeys.forEach(k => { $(k).value = co[k] || ''; });
+$('useCo').checked = co.useCo ?? true;
+function applyCaption() {
+  const v = k => $(k).value.trim(), lines = [];
+  if ($('useCo').checked && v('coName')) {
+    lines.push({ text: v('coName'), style: 'title' });
+    if (v('coCin')) lines.push({ text: v('coCin') });
+    // a bare 15-character GSTIN gets its label, as before
+    if (v('coGst')) lines.push({ text: (/^[0-9]{2}[A-Z0-9]{13}$/i.test(v('coGst')) ? 'GSTIN: ' : '') + v('coGst') });
+    if (v('coAddr')) lines.push({ text: v('coAddr'), style: 'body' });
+  }
+  cam.caption = lines;
+  cam.note = v('coNote');
+}
+function saveCaption() {
+  const o = { useCo: $('useCo').checked }; coKeys.forEach(k => { o[k] = $(k).value; });
+  store.set(CO, JSON.stringify(o)); applyCaption();
+}
+[...coKeys, 'useCo'].forEach(k => $(k).addEventListener('change', saveCaption));
+$('restamp').addEventListener('click', async () => { saveCaption(); await cam.restamp(); dlg.close(); });
+cam.addEventListener('geotag-stamped', () => { $('restamp').disabled = false; });
+applyCaption();
+
+// ---- branding: the app keeps its own badge ----
+cam.branding = { label: 'Geo Tagger App', footer: 'Captured by Geo Tagger App' };
+
+// ---- timer is remembered ----
+const TK = 'geostamp-timer-v1';
+cam.setAttribute('timer', store.get(TK, '0'));
+cam.addEventListener('geotag-timerchange', e => store.set(TK, String(e.detail.seconds)));
+
+// ---- maps key and offline mode, kept in this browser only ----
+const GKEY = 'geostamp-mapskey-v1', GTYPE = 'geostamp-maptype-v1', OFF = 'geostamp-offline-v1';
+const mapsKey = () => store.get(GKEY, '').trim();
+function applyMaps() {
+  const k = mapsKey();
+  if (k) cam.setAttribute('google-maps-key', k); else cam.removeAttribute('google-maps-key');
+  cam.setAttribute('map-type', store.get(GTYPE, 'hybrid'));
+  cam.toggleAttribute('offline', store.get(OFF, '0') === '1');
+}
 function gkSay(t, bad) { const m = $('gkMsg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
 function gkShow() {
-  $('gkKey').value = ''; $('gkType').value = mapsType();
+  $('gkKey').value = ''; $('gkType').value = store.get(GTYPE, 'hybrid');
   $('gkKey').placeholder = mapsKey() ? 'A key is saved. Paste a new one to replace it' : 'Paste your key here';
   $('gkClear').disabled = !mapsKey();
+  $('offline').checked = store.get(OFF, '0') === '1';
 }
 $('gkSave').addEventListener('click', () => {
   const k = $('gkKey').value.trim();
-  try {
-    if (k) localStorage.setItem(GKEY, k);
-    localStorage.setItem(GTYPE, $('gkType').value);
-  } catch (e) { gkSay('This browser wouldn\'t store the key. Private browsing can block it.', true); return; }
-  if (!k && !mapsKey()) { gkShow(); gkSay('Map look saved. Paste a key to use Google.'); return; }
-  googleGeoOff = false; gkShow();
-  gkSay(k ? 'Key saved on this phone. Your next photo uses Google.' : 'Map look saved.');
-  if (k && gmReady) gkSay('Key saved on this phone. Reload the page so the new key is used for addresses.');
+  if ((k && !store.set(GKEY, k)) || !store.set(GTYPE, $('gkType').value)) { gkSay('This browser wouldn\'t store it. Private browsing can block storage.', true); return; }
+  applyMaps(); gkShow();
+  gkSay(k ? 'Key saved in this browser. Your next photo uses Google. If addresses still come from OpenStreetMap, reload the page.' : 'Map look saved.' + (mapsKey() ? '' : ' Paste a key to use Google.'));
 });
-$('gkClear').addEventListener('click', () => {
-  try { localStorage.removeItem(GKEY); } catch (e) {}
-  gkShow(); gkSay('Key removed from this phone. Photos use OpenStreetMap now.');
-});
-gkShow();
+$('gkClear').addEventListener('click', () => { store.del(GKEY); applyMaps(); gkShow(); gkSay('Key removed. Photos use OpenStreetMap now.'); });
+$('offline').addEventListener('change', () => { store.set(OFF, $('offline').checked ? '1' : '0'); applyMaps(); });
+applyMaps(); gkShow();
 
-let facing = 'environment', current = null, outBlob = null, outName = '', index = null, stream = null, lastFix = null, watchId = null;
-const cellCache = {};
-
-function say(t, bad) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
-async function getIndex() { if (!index) index = await (await fetch('geo/index.json')).json(); return index; }
-async function getCell(k) { const r = k.split('_')[0]; if (!cellCache[r]) cellCache[r] = fetch('geo/r' + r + '.json').then(x => x.json()); return (await cellCache[r])[k]; }
-function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
-async function indiaPost(lat, lon) {
-  if (!GeoCore.inIndia(lat, lon)) return { desc: null, near: [] };
-  const ix = await getIndex();
-  const cells = await Promise.all(GeoCore.cellKeys(ix, lat, lon).map(getCell));
-  const near = GeoCore.nearest(ix, cells, lat, lon, 60);
-  return { desc: GeoCore.describe(near), near };
-}
-// Google address lookup through the Maps JavaScript API (works with a website-restricted key)
-let gmReady = null, googleGeoOff = false;
-function loadGoogleJs(key) {
-  if (gmReady) return gmReady;
-  gmReady = new Promise((res, rej) => {
-    window.__gmInit = () => res(window.google.maps);
-    window.gm_authFailure = () => { googleGeoOff = true; rej(new Error('auth')); };
-    const sc = document.createElement('script');
-    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&loading=async&callback=__gmInit';
-    sc.async = true; sc.referrerPolicy = 'no-referrer-when-downgrade';
-    sc.onerror = () => rej(new Error('load'));
-    document.head.appendChild(sc);
-  });
-  gmReady.catch(() => {});
-  return gmReady;
-}
-async function googleAddress(lat, lon) {
-  const key = mapsKey();
-  if (!key || googleGeoOff) return null;
-  try {
-    const maps = await withTimeout(loadGoogleJs(key), 9000);
-    const { Geocoder } = await withTimeout(maps.importLibrary('geocoding'), 6000);
-    const r = await withTimeout(new Geocoder().geocode({ location: { lat, lng: lon } }), 8000);
-    const list = (r && r.results) || [];
-    const best = list.find(x => !x.types.includes('plus_code')) || list[0];
-    if (!best) return null;
-    const comp = t => { for (const x of list) { const c = x.address_components.find(a => a.types.includes(t)); if (c) return c.long_name; } return ''; };
-    const city = comp('locality') || comp('administrative_area_level_3') || comp('administrative_area_level_2');
-    return { title: [city, comp('administrative_area_level_1'), comp('country')].filter(Boolean).join(', '), line: best.formatted_address, src: 'Google Maps' };
-  } catch (e) { if (e && e.message !== 'timeout') googleGeoOff = true; return null; }
-}
-async function osmAddress(lat, lon) {
-  try {
-    const u = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=en&lat=' + lat.toFixed(6) + '&lon=' + lon.toFixed(6);
-    const d = await withTimeout(fetch(u, { referrerPolicy: 'no-referrer-when-downgrade' }).then(r => r.ok ? r.json() : null), 9000);
-    if (!d || !d.address) return null;
-    const a = d.address;
-    const city = a.city || a.town || a.village || a.municipality || a.county || a.state_district || '';
-    const parts = [a.house_number || a.house_name, a.building, a.road, a.neighbourhood || a.residential || a.quarter, a.suburb, city,
-      [a.state, a.postcode].filter(Boolean).join(' '), a.country];
-    const line = parts.filter((x, i) => x && parts.indexOf(x) === i).join(', ');
-    if (!line) return null;
-    return { title: [city, a.state, a.country].filter(Boolean).join(', '), line, src: 'OpenStreetMap contributors' };
-  } catch (e) { return null; }
-}
-async function lookup(lat, lon, acc) {
-  const [ip, online] = await Promise.all([
-    indiaPost(lat, lon).catch(() => ({ desc: null, near: [] })),
-    googleAddress(lat, lon).then(g => g || osmAddress(lat, lon))
-  ]);
-  const out = { near: ip.near, desc: null, src: '', saved: null };
-  if (online) { out.desc = { title: online.title || (ip.desc && ip.desc.title) || '', line: online.line }; out.src = online.src; }
-  else if (ip.desc) { out.desc = ip.desc; out.src = 'India Post office list'; }
-  const m = matchPlace(lat, lon, acc);
-  if (m) {
-    out.saved = m;
-    out.desc = { title: (out.desc && out.desc.title) || m.p.name, line: m.p.addr };
-    out.src = 'your saved place "' + m.p.name + '", ' + Math.round(m.d) + ' m away';
-  }
-  return out;
-}
-
-// ---- saved places (kept on this phone) ----
+// ---- saved places ----
 const SKEY = 'geostamp-places-v1';
-let places = [], editId = null;
-try { places = JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch (e) { places = []; }
-function storePlaces() { try { localStorage.setItem(SKEY, JSON.stringify(places)); } catch (e) {} }
-function distM(a, b, c, d) {
-  const R = 6371008.8, r = Math.PI / 180, dl = (c - a) * r, dn = (d - b) * r;
-  const h = Math.sin(dl / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dn / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-function matchPlace(lat, lon, acc) {
-  let best = null;
-  places.forEach(p => {
-    const d = distM(lat, lon, p.lat, p.lon), lim = 60 + Math.min(acc || 0, 40);
-    if (d <= lim && (!best || d < best.d)) best = { p, d };
-  });
-  return best;
-}
+let places = []; try { places = JSON.parse(store.get(SKEY, '[]')); } catch (e) { places = []; }
+let editId = null;
+function storePlaces() { store.set(SKEY, JSON.stringify(places)); cam.places = places; }
 function spSay(t, bad) { const m = $('spMsg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
 function drawPlaces() {
   const ul = $('spList'); ul.textContent = '';
@@ -273,8 +213,8 @@ function drawPlaces() {
     const m = document.createElement('div'); m.className = 'm';
     m.textContent = `Recorded at ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}, accurate to about ${Math.round(p.acc)} m`;
     const row = document.createElement('div'); row.className = 'row';
-    const e = document.createElement('button'); e.textContent = 'Edit'; e.onclick = () => startEdit(p.id);
-    const x = document.createElement('button'); x.textContent = 'Delete';
+    const e = document.createElement('button'); e.className = 'btn'; e.textContent = 'Edit'; e.onclick = () => startEdit(p.id);
+    const x = document.createElement('button'); x.className = 'btn'; x.textContent = 'Delete';
     x.onclick = () => {
       if (x.dataset.sure) { places = places.filter(q => q.id !== p.id); storePlaces(); if (editId === p.id) endEdit(); drawPlaces(); spSay('Deleted ' + p.name + '.'); }
       else { x.dataset.sure = '1'; x.textContent = 'Tap again to delete'; }
@@ -292,455 +232,35 @@ function endEdit() {
   editId = null; $('spName').value = ''; $('spAddr').value = ''; $('spMove').checked = false;
   $('spMoveRow').hidden = true; $('spCancel').hidden = true; $('spSave').textContent = 'Save this spot';
 }
-async function savePlace() {
+$('spSave').addEventListener('click', async () => {
   const name = $('spName').value.trim(), addr = $('spAddr').value.trim().replace(/\s*\n\s*/g, ', ');
   if (!name || !addr) { spSay('Type a name and the full address first.', true); return; }
   const editing = editId ? places.find(q => q.id === editId) : null;
   let fix = null;
   if (!editing || $('spMove').checked) {
     $('spSave').disabled = true; spSay('Getting your position. Hold still for a few seconds…');
-    startWatch();
-    try { fix = await sharpFix(await freshFix(), 20, 15000); }
-    catch (e) { spSay('I couldn\'t get your position, so nothing was saved. Allow location for this site and try again.', true); $('spSave').disabled = false; return; }
+    cam.location.start();
+    try { fix = await cam.location.capture(20, 15000); }
+    catch (e) { spSay('Your position couldn\'t be read, so nothing was saved. Allow location for this site and try again.', true); $('spSave').disabled = false; return; }
     $('spSave').disabled = false;
     if (fix.coords.accuracy > 100) {
-      spSay(`Your position is only accurate to about ${Math.round(fix.coords.accuracy)} m right now, so nothing was saved. Turn on precise location for this site, or try near a window.`, true);
+      spSay(`Your position is only accurate to about ${Math.round(fix.coords.accuracy)} m right now, so nothing was saved. Turn on precise location, or try near a window.`, true);
       return;
     }
   }
   if (editing) {
     editing.name = name; editing.addr = addr;
-    if (fix) { editing.lat = fix.coords.latitude; editing.lon = fix.coords.longitude; editing.acc = fix.coords.accuracy; editing.at = Date.now(); }
+    if (fix) Object.assign(editing, { lat: fix.coords.latitude, lon: fix.coords.longitude, acc: fix.coords.accuracy, at: Date.now() });
   } else {
     places.push({ id: Date.now().toString(36), name, addr, lat: fix.coords.latitude, lon: fix.coords.longitude, acc: fix.coords.accuracy, at: Date.now() });
   }
   storePlaces(); endEdit(); drawPlaces();
   spSay((editing ? 'Updated ' : 'Saved ') + name + '.');
-}
-$('spSave').addEventListener('click', savePlace);
+});
 $('spCancel').addEventListener('click', () => { endEdit(); spSay(''); });
-drawPlaces();
+cam.places = places; drawPlaces();
 
-// ---- live location ----
-function locShow() {
-  const d = $('dot'), t = $('locText');
-  if (!lastFix) return;
-  const c = lastFix.coords, age = Math.round((Date.now() - lastFix.timestamp) / 1000);
-  d.className = 'dot' + (age < 15 ? ' ok' : '');
-  t.textContent = `GPS ready, accurate to about ${Math.round(c.accuracy)} m` + (age >= 15 ? ` (last fix ${age} s ago)` : '');
-}
-function startWatch() {
-  if (!('geolocation' in navigator)) { $('locText').textContent = 'This browser has no location access.'; return; }
-  if (watchId !== null) return;
-  watchId = navigator.geolocation.watchPosition(p => { lastFix = p; locShow(); updateShutter(); }, e => {
-    $('dot').className = 'dot';
-    $('locText').textContent = e.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings, then reload.' : 'Still looking for a GPS fix. Stepping outside or near a window helps.';
-    if (e.code === 1) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-}
-setInterval(locShow, 3000);
-// wait up to `ms` for a fix of `good` metres or better; return the sharpest seen
-function sharpFix(first, good, ms) {
-  if (first.coords.accuracy <= good) return Promise.resolve(first);
-  return new Promise(res => {
-    let best = first;
-    const id = navigator.geolocation.watchPosition(p => {
-      if (p.coords.accuracy < best.coords.accuracy) best = p;
-      if (p.coords.accuracy <= good) { navigator.geolocation.clearWatch(id); clearTimeout(to); res(best); }
-    }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: ms });
-    const to = setTimeout(() => { navigator.geolocation.clearWatch(id); res(best); }, ms);
-  });
-}
-function freshFix() {
-  if (lastFix && Date.now() - lastFix.timestamp < 10000) return Promise.resolve(lastFix);
-  return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }));
-}
-
-// ---- camera ----
-function updateShutter() { if (!countdown) $('shoot').disabled = !(stream && lastFix); }
-
-// ---- self-timer ----
-const TIMER_KEY = 'geostamp-timer-v1', TIMER_STEPS = [0, 3, 10];
-let timerSecs = TIMER_STEPS.includes(+localStorage.getItem(TIMER_KEY)) ? +localStorage.getItem(TIMER_KEY) : 0;
-let countdown = null, audioCtx = null;
-function showTimer() {
-  $('timer').textContent = 'Timer: ' + (timerSecs ? timerSecs + ' s' : 'off');
-  if (!countdown) $('shoot').textContent = timerSecs ? 'Take photo in ' + timerSecs + ' s' : 'Take photo';
-}
-function beep(long) {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.frequency.value = long ? 1320 : 880; g.gain.value = 0.15;
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(); o.stop(audioCtx.currentTime + (long ? 0.35 : 0.12));
-  } catch (e) {}
-}
-function cancelCountdown() {
-  if (!countdown) return;
-  clearInterval(countdown); countdown = null;
-  $('count').hidden = true; $('shoot').classList.add('pri');
-  $('flip').disabled = false; $('timer').disabled = false;
-  showTimer(); updateShutter(); say('');
-}
-function pressShutter() {
-  if (countdown) { cancelCountdown(); return; }
-  if (!stream) return;
-  if (!timerSecs) { shoot(); return; }
-  let left = timerSecs;
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  $('flip').disabled = true; $('timer').disabled = true;
-  $('shoot').textContent = 'Cancel timer'; $('shoot').classList.remove('pri');
-  $('count').textContent = left; $('count').hidden = false; beep(false);
-  countdown = setInterval(() => {
-    left -= 1;
-    if (left > 0) { $('count').textContent = left; beep(false); return; }
-    clearInterval(countdown); countdown = null;
-    $('count').hidden = true; $('shoot').classList.add('pri');
-    $('flip').disabled = false; $('timer').disabled = false;
-    showTimer(); beep(true); shoot();
-  }, 1000);
-}
-async function startCamera() {
-  startWatch();
-  say('');
-  try {
-    stopCamera();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
-  } catch (e) {
-    say('The camera didn\'t open. Allow camera access for this site in your browser settings, then tap Start camera again. (' + (e && e.name || e) + ')', true);
-    return;
-  }
-  const v = $('video'); v.srcObject = stream; v.hidden = false; $('empty').hidden = true;
-  try { await v.play(); } catch (e) {}
-  v.classList.toggle('mirror', facing === 'user');
-  $('start').hidden = true; $('shoot').hidden = false; $('flip').hidden = false; $('timer').hidden = false;
-  $('flip').textContent = facing === 'user' ? 'Switch to back camera' : 'Switch to front camera';
-  updateShutter();
-}
-async function flipCamera() {
-  facing = facing === 'user' ? 'environment' : 'user';
-  $('flip').disabled = true;
-  await startCamera();
-  $('flip').disabled = false;
-}
-function stopCamera() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; }
-function showCamera() {
-  const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
-  $('video').hidden = !stream; $('empty').hidden = !!stream;
-  $('camRow').hidden = false; $('resRow').hidden = true; $('facts').hidden = true;
-  if (!stream) { $('start').hidden = false; $('shoot').hidden = true; $('flip').hidden = true; $('timer').hidden = true; }
-}
-function showResult(img) {
-  const st = $('stage'); [...st.querySelectorAll('img')].forEach(n => n.remove());
-  $('video').hidden = true; $('empty').hidden = true; st.appendChild(img);
-  $('camRow').hidden = true; $('resRow').hidden = false;
-  $('restamp').disabled = false;
-  $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([outBlob], outName, { type: 'image/jpeg' })] }));
-}
-async function grabFrame() {
-  // the frame you see in the viewfinder, at the camera stream's full size
-  const v = $('video'), c = document.createElement('canvas');
-  c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  return await createImageBitmap(c);
-}
-async function shoot() {
-  if (!stream) return;
-  $('shoot').disabled = true; say('Taking the photo…');
-  const when = new Date();
-  try {
-    const [bmp, first] = await Promise.all([grabFrame(), freshFix()]);
-    const fix = await sharpFix(first, 30, 12000);
-    const c = fix.coords, t = new Date(fix.timestamp);
-    const facts = { lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy,
-      when: GeoCore.exifStamp(when), make: '', model: '',
-      raw: { gps: GeoCore.gpsFromFix(c.latitude, c.longitude, c.altitude, c.accuracy, t) },
-      source: 'Phone GPS and clock at the moment of capture' };
-    facts.offset = GeoCore.deviceOffset(GeoCore.parseWhen(facts.when));
-    say('Finding the place…');
-    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon, facts.acc), loadMap(facts.lat, facts.lon)]);
-    current = { facts, place, bmp, map };
-    await render();
-  } catch (e) {
-    say(e && e.code ? 'I couldn\'t get a GPS fix, so the photo wasn\'t stamped. Try again in a moment.' : 'Something went wrong taking the photo. (' + (e && e.message || e) + ')', true);
-  } finally { updateShutter(); }
-}
-
-// ---- photo files: their own saved GPS only ----
-async function handle(file) {
-  if (!file) return;
-  say('Reading the photo…');
-  try {
-    const buf = await file.arrayBuffer();
-    const facts = GeoCore.photoFacts(GeoCore.readExif(buf));
-    if (facts.lat === undefined) {
-      say('This photo has no location saved in it, so I can\'t stamp it. Use Take photo above instead, or turn on Location tags in your camera app. Photos picked from the gallery can lose their location on Android.', true);
-      return;
-    }
-    if (!facts.when) facts.when = GeoCore.exifStamp(new Date(file.lastModified || Date.now()));
-    if (!facts.offset) { const t = GeoCore.parseWhen(facts.when); facts.offset = t ? GeoCore.deviceOffset(t) : ''; }
-    facts.source = 'GPS and time saved inside the photo file';
-    say('Finding the place…');
-    const [place, map] = await Promise.all([lookup(facts.lat, facts.lon, 0), loadMap(facts.lat, facts.lon)]);
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    current = { file, facts, place, bmp, map };
-    await render();
-  } catch (e) {
-    say('I couldn\'t read this photo. It needs to be a JPEG straight from the camera. (' + (e && e.message || e) + ')', true);
-  }
-}
-
-function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function wrap(g, text, maxW) {
-  const words = text.split(' '), lines = []; let cur = '';
-  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
-  if (cur) lines.push(cur); return lines;
-}
-// ---- real map thumbnail: OpenStreetMap tiles around the GPS point ----
-const MAPZ = 17, MAPS = 512;
-function loadTile(z, x, y) {
-  return new Promise((res, rej) => {
-    const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'strict-origin-when-cross-origin';
-    const to = setTimeout(() => rej(new Error('tile timeout')), 8000);
-    im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); rej(new Error('tile failed')); };
-    im.src = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-  });
-}
-let mapNote = '';
-async function googleMap(lat, lon) {
-  const key = mapsKey();
-  if (!key) { mapNote = ''; return null; }
-  const type = mapsType();
-  const at = lat.toFixed(6) + ',' + lon.toFixed(6);
-  const url = 'https://maps.googleapis.com/maps/api/staticmap?center=' + at + '&zoom=' + MAPZ + '&size=' + (MAPS / 2) + 'x' + (MAPS / 2) +
-    '&scale=2&maptype=' + type + '&markers=' + encodeURIComponent('color:red|' + at) + '&key=' + encodeURIComponent(key);
-  try {
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch(url, { signal: ctl.signal, referrerPolicy: 'no-referrer-when-downgrade' });
-    clearTimeout(to);
-    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) {
-      const why = (await r.text()).replace(/\s+/g, ' ').trim().slice(0, 220);
-      mapNote = 'Google refused the map (' + r.status + '): ' + (why || 'no reason given') + ' OpenStreetMap is shown instead.';
-      return null;
-    }
-    const bmp = await createImageBitmap(await r.blob());
-    const c = document.createElement('canvas'); c.width = c.height = MAPS;
-    c.getContext('2d').drawImage(bmp, 0, 0, MAPS, MAPS);
-    c.source = 'google'; mapNote = ''; return c;
-  } catch (e) {
-    mapNote = 'The Google map couldn\'t be fetched (' + (e && e.name === 'AbortError' ? 'timed out' : (e && e.message || e)) + '). OpenStreetMap is shown instead.';
-    return null;
-  }
-}
-async function loadMap(lat, lon) {
-  const gm = await googleMap(lat, lon);
-  if (gm) return gm;
-  try {
-    const n = 2 ** MAPZ, r = lat * Math.PI / 180;
-    const px = (lon + 180) / 360 * n * 256, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n * 256;
-    const x0 = px - MAPS / 2, y0 = py - MAPS / 2, jobs = [];
-    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + MAPS - 1) / 256); ty++)
-      for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + MAPS - 1) / 256); tx++)
-        jobs.push(loadTile(MAPZ, ((tx % n) + n) % n, ty).then(im => [im, tx * 256 - x0, ty * 256 - y0]));
-    const tiles = await Promise.all(jobs);
-    const c = document.createElement('canvas'); c.width = c.height = MAPS;
-    const g = c.getContext('2d'); tiles.forEach(([im, dx, dy]) => g.drawImage(im, dx, dy));
-    g.getImageData(0, 0, 1, 1); // throws if the tiles came without CORS, so we fall back
-    c.source = 'osm'; return c;
-  } catch (e) { return null; }
-}
-function drawRealMap(g, x, y, s, map) {
-  g.save(); rr(g, x, y, s, s, s * 0.06); g.clip();
-  g.drawImage(map, x, y, s, s);
-  g.restore();
-  g.save(); rr(g, x, y, s, s, s * 0.06); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(2, s / 90); g.stroke(); g.restore();
-  if (map.source === 'google') return; // Google draws its own red marker and logo
-  // red pin with its tip on the exact GPS point (the map centre)
-  const cx = x + s / 2, cy = y + s / 2, pr = s * 0.075;
-  g.save();
-  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = s * 0.03; g.shadowOffsetY = s * 0.01;
-  g.fillStyle = '#ea4335'; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, cy); g.closePath(); g.fill();
-  g.shadowColor = 'transparent';
-  g.fillStyle = '#a50e0e'; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr * 0.36, 0, 7); g.fill();
-  g.restore();
-  // attribution, as OpenStreetMap asks
-  const fs = Math.round(s * 0.05); g.font = `500 ${fs}px Inter, system-ui, sans-serif`;
-  const t = '© OpenStreetMap', w = g.measureText(t).width;
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(x + s - w - fs * 0.9, y + s - fs * 1.5, w + fs * 0.6, fs * 1.3);
-  g.fillStyle = '#333'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, x + s - w - fs * 0.6, y + s - fs * 0.85);
-}
-function drawMap(g, x, y, s, near) {
-  g.save(); rr(g, x, y, s, s, s * 0.06); g.clip();
-  g.fillStyle = '#e8eee4'; g.fillRect(x, y, s, s);
-  g.strokeStyle = 'rgba(80,100,80,.18)'; g.lineWidth = Math.max(1, s / 200);
-  for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + s * i / 6, y); g.lineTo(x + s * i / 6, y + s); g.moveTo(x, y + s * i / 6); g.lineTo(x + s, y + s * i / 6); g.stroke(); }
-  const R = 3, sc = (s * 0.46) / R, cx = x + s / 2, cy = y + s / 2;
-  const pts = near.filter(n => n.km <= R);
-  g.fillStyle = '#0b4f8a';
-  pts.forEach(n => { g.beginPath(); g.arc(cx + n.dx * sc, cy - n.dy * sc, s * 0.018, 0, 7); g.fill(); });
-  g.font = `600 ${Math.round(s * 0.062)}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
-  const placed = [];
-  pts.slice(0, 6).forEach(n => {
-    const px = cx + n.dx * sc, py = cy - n.dy * sc, w = g.measureText(n.name).width;
-    let lx = px + s * 0.03; if (lx + w > x + s - 4) lx = px - s * 0.03 - w;
-    const box = [lx, py - s * 0.04, w, s * 0.08];
-    if (placed.some(b => !(box[0] > b[0] + b[2] || box[0] + box[2] < b[0] || box[1] > b[1] + b[3] || box[1] + box[3] < b[1]))) return;
-    if (Math.hypot(px - cx, py - cy) < s * 0.09) return;
-    placed.push(box);
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(box[0] - 3, box[1], w + 6, box[3]);
-    g.fillStyle = '#1d2a3a'; g.fillText(n.name, lx, py);
-  });
-  // pin
-  const pr = s * 0.07;
-  g.fillStyle = '#c1121f'; g.beginPath(); g.arc(cx, cy - pr * 1.4, pr, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(cx, cy); g.closePath(); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy - pr * 1.4, pr * 0.38, 0, 7); g.fill();
-  // scale bar 1 km
-  const bl = sc, bx = x + s * 0.06, by = y + s * 0.9;
-  g.strokeStyle = '#1d2a3a'; g.lineWidth = Math.max(2, s / 120);
-  g.beginPath(); g.moveTo(bx, by - s * 0.025); g.lineTo(bx, by); g.lineTo(bx + bl, by); g.lineTo(bx + bl, by - s * 0.025); g.stroke();
-  g.fillStyle = '#1d2a3a'; g.font = `600 ${Math.round(s * 0.055)}px Inter, system-ui, sans-serif`; g.textBaseline = 'bottom';
-  g.fillText('1 km', bx + s * 0.02, by - s * 0.012);
-  g.textAlign = 'right'; g.font = `${Math.round(s * 0.045)}px Inter, system-ui, sans-serif`;
-  g.fillText('India Post data', x + s * 0.96, y + s * 0.97); g.textAlign = 'left';
-  g.restore();
-}
-function flag(g, x, y, h) {
-  const w = h * 1.5;
-  g.fillStyle = '#FF9933'; g.fillRect(x, y, w, h / 3); g.fillStyle = '#fff'; g.fillRect(x, y + h / 3, w, h / 3); g.fillStyle = '#138808'; g.fillRect(x, y + 2 * h / 3, w, h / 3);
-  g.strokeStyle = '#000080'; g.lineWidth = Math.max(1, h / 18); g.beginPath(); g.arc(x + w / 2, y + h / 2, h / 7, 0, 7); g.stroke();
-  return w;
-}
-
-function badge(g, right, bottom, U) {
-  // our own mark: a green disc with a white map pin and a small lens ring
-  const h = 46 * U, fs = 22 * U, label = 'Geo Tagger App';
-  g.font = `500 ${Math.round(fs)}px Inter, system-ui, sans-serif`;
-  const tw = g.measureText(label).width, r = 15 * U, w = 14 * U + r * 2 + 10 * U + tw + 16 * U;
-  const x = right - w, y = bottom - h;
-  g.fillStyle = 'rgba(0,0,0,.58)'; rr(g, x, y, w, h, 10 * U); g.fill();
-  const cx = x + 14 * U + r, cy = y + h / 2;
-  const gr = g.createLinearGradient(cx, cy - r, cx, cy + r); gr.addColorStop(0, '#22c55e'); gr.addColorStop(1, '#0f8a5f');
-  g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  const pr = r * 0.42, py = cy - r * 0.12;
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, py, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, py + pr * 1.75); g.closePath(); g.fill();
-  g.fillStyle = '#12995f'; g.beginPath(); g.arc(cx, py, pr * 0.42, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1, 1.6 * U);
-  g.beginPath(); g.ellipse(cx, py + pr * 1.75, r * 0.55, r * 0.17, 0, 0, 7); g.stroke();
-  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillText(label, cx + r + 10 * U, cy + 1 * U);
-}
-
-async function render() {
-  if (!current) return;
-  try { await Promise.all([document.fonts.load('600 20px Inter'), document.fonts.load('400 20px Inter'), document.fonts.load('500 20px Inter')]); } catch (e) {}
-  const { facts, place, bmp } = current;
-  const W = bmp.width, H = bmp.height, cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  g.drawImage(bmp, 0, 0);
-  const U = Math.min(W, H) / 1000, padX = 34 * U, padB = 34 * U, gap = 20 * U, ip = 26 * U;
-  const F = (w, px) => `${w} ${Math.round(px * U)}px Inter, system-ui, sans-serif`;
-  const nb = t => t.replace(/ /g, ' ');
-  const lines = [];
-  const useCo = $('useCo').checked && $('coName').value.trim();
-  if (useCo) {
-    lines.push({ f: F(700, 30), t: $('coName').value.trim(), c: '#fff' });
-    if ($('coCin').value.trim()) lines.push({ f: F(500, 23), t: $('coCin').value.trim(), c: '#d6dde8' });
-    if ($('coGst').value.trim()) lines.push({ f: F(500, 23), t: (/^gstin/i.test($('coGst').value.trim()) ? '' : 'GSTIN: ') + $('coGst').value.trim(), c: '#d6dde8' });
-    if ($('coAddr').value.trim()) lines.push({ f: F(400, 23), t: $('coAddr').value.trim(), c: '#d6dde8', wrap: true });
-    lines.push({ rule: true });
-  }
-  const title = place.desc && place.desc.title ? place.desc.title : 'Location';
-  lines.push({ f: F(500, 40), t: title, c: '#fff', flag: /India$/.test(title) });
-  if (place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: '#fff', wrap: true, max: 3 });
-  const acc = facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
-  lines.push({ f: F(400, 27), t: nb(`Lat ${facts.lat.toFixed(6)}°`) + ' ' + nb(`Long ${facts.lon.toFixed(6)}°`) + acc, c: '#fff', wrap: true });
-  lines.push({ f: F(400, 27), t: GeoCore.formatWhen(facts.when, facts.offset), c: '#fff', wrap: true });
-  if ($('coNote').value.trim()) lines.push({ f: F(400, 27), t: $('coNote').value.trim(), c: '#fff', wrap: true });
-  lines.push({ f: F(400, 27), t: 'Note : Captured by Geo Tagger App', c: '#fff' });
-  const layout = mapS => {
-    const boxX = padX + mapS + gap, boxW = W - boxX - padX, inner = boxW - ip * 2;
-    const laid = []; let h = 20 * U;
-    lines.forEach(l => {
-      if (l.rule) { laid.push({ rule: true, y: h + 8 * U }); h += 22 * U; return; }
-      g.font = l.f; const size = parseInt(l.f.split(' ')[1]);
-      const avail = inner - (l.flag ? size * 1.7 : 0);
-      let parts = l.wrap ? wrap(g, l.t, avail) : [l.t];
-      if (l.max && parts.length > l.max) { parts = parts.slice(0, l.max); parts[l.max - 1] += '…'; }
-      parts.forEach(p => { laid.push({ ...l, t: p, y: h + size * 0.92, size }); h += size * 1.28; });
-    });
-    return { boxX, boxW, inner, laid, h: h + 14 * U };
-  };
-  let mapS = 250 * U, L = layout(mapS);
-  const want = Math.min(Math.max(L.h, 230 * U), 300 * U);
-  if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); }
-  const boxH = Math.max(L.h, mapS), boxY = H - padB - boxH;
-  g.fillStyle = 'rgba(0,0,0,.55)'; rr(g, L.boxX, boxY, L.boxW, boxH, 14 * U); g.fill();
-  const mapY = H - padB - mapS;
-  if (current.map) drawRealMap(g, padX, mapY, mapS, current.map);
-  else drawMap(g, padX, mapY, mapS, place.near || []);
-  badge(g, L.boxX + L.boxW, boxY - 8 * U, U);
-  L.laid.forEach(l => {
-    if (l.rule) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(L.boxX + ip, boxY + l.y, L.inner, Math.max(1, 2 * U)); return; }
-    g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    let x = L.boxX + ip, t = l.t;
-    while (g.measureText(t).width > L.inner - (l.flag ? l.size * 1.7 : 0) && t.length > 4) t = t.slice(0, -2) + '…';
-    g.fillText(t, x, boxY + l.y);
-    if (l.flag) flag(g, x + g.measureText(t).width + l.size * 0.35, boxY + l.y - l.size * 0.74, l.size * 0.72);
-  });
-  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
-  const jpeg = new Uint8Array(await blob.arrayBuffer());
-  facts.desc = (place.desc && place.desc.line ? place.desc.line + ' - ' : '') + `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`;
-  const withExif = GeoCore.insertExif(jpeg, GeoCore.buildExif(facts, W, H));
-  outBlob = new Blob([withExif], { type: 'image/jpeg' });
-  const t = GeoCore.parseWhen(facts.when), p = n => String(n).padStart(2, '0');
-  outName = t ? `${t.y}${p(t.mo)}${p(t.d)}_${p(t.h)}${p(t.mi)}${p(t.s)}_geostamp.jpg` : 'geostamp.jpg';
-  const img = new Image(); img.alt = 'Stamped photo'; img.src = URL.createObjectURL(outBlob);
-  const dl = $('facts'); dl.textContent = '';
-  [['Place', place.desc && place.desc.line ? place.desc.line : 'No address found, so only coordinates are shown'],
-   ['Address from', place.src || 'Nothing'],
-   ['Coordinates', `${facts.lat.toFixed(6)}, ${facts.lon.toFixed(6)}`],
-   ['Taken', GeoCore.formatWhen(facts.when, facts.offset)],
-   ['Accuracy', facts.acc ? '±' + Math.round(facts.acc) + ' m' : 'Not reported'],
-   ['Source', facts.source]].forEach(([k, v]) => {
-    const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b);
-  });
-  dl.hidden = false;
-  showResult(img);
-  const note = !current.map ? ' The map didn\'t load, so a simple place map is shown.' : '';
-  say('Stamped. Tap Download to keep it.' + note);
-}
-
-$('start').addEventListener('click', startCamera);
-$('shoot').addEventListener('click', pressShutter);
-$('timer').addEventListener('click', () => {
-  timerSecs = TIMER_STEPS[(TIMER_STEPS.indexOf(timerSecs) + 1) % TIMER_STEPS.length];
-  localStorage.setItem(TIMER_KEY, String(timerSecs)); showTimer();
-});
-showTimer();
-$('flip').addEventListener('click', flipCamera);
-$('retake').addEventListener('click', () => { current = null; outBlob = null; say(''); showCamera(); });
-$('take').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
-$('pick').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
-$('restamp').addEventListener('click', () => { persist(); render(); });
-$('save').addEventListener('click', () => {
-  if (!outBlob) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(outBlob); a.download = outName;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  say('Saved as ' + outName + '. On iPhone it goes to Files; use Share to put it in Photos.');
-});
-$('share').addEventListener('click', async () => {
-  if (!outBlob) return;
-  try { await navigator.share({ files: [new File([outBlob], outName, { type: 'image/jpeg' })] }); }
-  catch (e) { if (e && e.name !== 'AbortError') say('Sharing didn\'t work here. Use Download instead.', true); }
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelCountdown(); if (stream) { stopCamera(); $('video').hidden = true; } }
-  else if (!$('camRow').hidden && $('start').hidden) startCamera();
-});
-if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') startWatch(); }).catch(() => {});
-}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

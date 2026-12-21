@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stamp design preview (for contributors)</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:16px;background:#222;color:#eee} canvas{max-width:100%;height:auto;display:block;margin:12px 0;border-radius:8px} label{margin-right:14px}</style>
+</head>
+<body>
+<h1>Stamp design preview</h1>
+<p>For working on the stamp's look without a phone. It draws the stamp on a plain sample background with fixed sample values; it reads no camera, location or file, and saves nothing.</p>
+<label><input type="checkbox" id="cap" checked> Caption</label>
+<label><input type="checkbox" id="brand" checked> Branding</label>
+<label><input type="checkbox" id="portrait"> Portrait</label>
+<div id="out"></div>
+<script type="module">
+  import { renderStamp } from '../src/stamp.js';
+  const sample = { lat: 12.971599, lon: 77.594566, acc: 6, when: '2026:12:21 15:04:05', offset: '+05:30' };
+  const place = { desc: { title: 'Bengaluru, Karnataka, India', line: 'MG Road, Shanthala Nagar, Ashok Nagar, Bengaluru, Karnataka 560001, India' }, near: [] };
+  function draw() {
+    const portrait = document.getElementById('portrait').checked;
+    const bg = document.createElement('canvas'); bg.width = portrait ? 1080 : 1920; bg.height = portrait ? 1920 : 1080;
+    const g = bg.getContext('2d'), gr = g.createLinearGradient(0, 0, bg.width, bg.height);
+    gr.addColorStop(0, '#5b7a99'); gr.addColorStop(1, '#2b3a2f'); g.fillStyle = gr; g.fillRect(0, 0, bg.width, bg.height);
+    const cv = renderStamp(bg, sample, place, null, {
+      caption: document.getElementById('cap').checked ? [{ text: 'Sample Company Pvt Ltd', style: 'title' }, { text: 'CIN: U00000KA2026PTC000000' }, { text: '1 Sample Street, Bengaluru', style: 'body' }] : [],
+      branding: { show: document.getElementById('brand').checked }
+    });
+    const out = document.getElementById('out'); out.textContent = ''; out.appendChild(cv);
+  }
+  document.querySelectorAll('input').forEach(i => i.addEventListener('change', draw));
+  document.fonts.ready.then(draw);
+</script>
+</body>
+</html>

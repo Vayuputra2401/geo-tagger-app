@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open the app\n2. Tap Start camera\n3. ..."
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, browser and version
+      placeholder: Pixel 8, Chrome 131
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options: [The app (GitHub Pages), The <geo-tagger> element on my own site, The JavaScript API, Other]
+    validations: { required: true }
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Console errors or screenshots help. Please don't attach photos that show where someone lives.

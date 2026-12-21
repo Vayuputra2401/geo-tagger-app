@@ -1,0 +1,21 @@
+name: Feature idea
+description: Suggest something new
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem first, then the idea.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: checkboxes
+    id: rule
+    attributes:
+      label: Locations stay honest
+      options:
+        - label: This idea doesn't let anyone choose or edit the location or time printed on a photo.
+          required: true

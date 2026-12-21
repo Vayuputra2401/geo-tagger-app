@@ -55,7 +55,7 @@ video.mirror{transform:scaleX(-1)}
 .shutter span{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:background .2s,transform .12s}
 .shutter:active span{transform:scale(.9)}
 .shutter.counting span{background:var(--gt-bad);border-radius:10px;transform:scale(.55)}
-.live{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px);max-width:calc(100% - 28px);padding:8px 14px;border-radius:12px;background:var(--gt-glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:500 13px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;color:#e8ecf1}
+.live{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 118px);max-width:calc(100% - 28px);padding:8px 14px;border-radius:12px;background:var(--gt-glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font:500 13px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;color:#e8ecf1}
 .count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(42vw,200px)/1 var(--gt-font);color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.6);pointer-events:none}
 .busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45)}
 .busy div{display:flex;flex-direction:column;align-items:center;gap:14px;font-weight:600}

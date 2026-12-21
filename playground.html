@@ -199,7 +199,7 @@ function code(s) {
   if (kind === 'html') {
     const a = [...attrs.map(([k, v]) => `${k}="${v.replace(/"/g, '&quot;')}"`), ...bools].map(x => '\n  ' + x).join('');
     const style = ['height: 100vh', ...css.map(([k, v]) => `${k}: ${v}`)].join('; ');
-    return `<script type="module" src="https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js"><\/script>\n\n` +
+    return `<script type="module" src="https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js"><\/script>\n\n` +
       `<geo-tagger${a}\n  style="${style}"></geo-tagger>\n\n<script type="module">\n  const cam = document.querySelector('geo-tagger');\n` +
       (cap ? `  cam.caption = ${cap};\n` : '') +
       `  cam.addEventListener('geotag-stamped', (e) => {\n    const { blob, fileName, facts, place } = e.detail;\n    // upload blob, or let people tap Save\n  });\n<\/script>`;

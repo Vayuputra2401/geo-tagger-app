@@ -1,12 +1,13 @@
 name: Publish to npm
 # Runs when you publish a GitHub release whose tag matches package.json's version, such as v1.0.0.
-# Needs a repository secret named NPM_TOKEN holding an npm "Automation" or granular publish token.
+# Publishes through npm trusted publishing (OIDC): no npm token or repository secret is needed.
+# npmjs.com must list this repo and publish.yml as the trusted publisher for terrastamp.
 on:
   release:
     types: [published]
 permissions:
   contents: read
-  id-token: write   # lets npm record where the package was built (provenance)
+  id-token: write   # lets npm verify this workflow (trusted publishing) and record provenance
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -19,12 +20,12 @@ jobs:
       - name: Check the release tag matches package.json
         run: |
           version="$(node -p "require('./package.json').version")"
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${GITHUB_REF_NAME#[vV]}"
           if [ "$version" != "$tag" ]; then
             echo "Release tag $GITHUB_REF_NAME does not match package.json version $version" >&2
             exit 1
           fi
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@latest
+      - run: npm publish --access public

@@ -42,7 +42,7 @@ Until the npm package is published, load it straight from GitHub instead: `https
 | `google-maps-key` | Your own Google Maps key, for Google satellite maps and addresses. Without it, OpenStreetMap is used. |
 | `map-type` | Google only: `hybrid` (default), `satellite`, `roadmap` or `terrain`. |
 | `offline` | Never send the position to a map or address service. |
-| `timer` | Self-timer: `0`, `3` or `10` seconds. |
+| `timer` | Self-timer in whole seconds, `0` (off) to `60`. People set it on a dial from the timer button. |
 | `facing` | `environment` (back camera, default) or `user` (front). |
 | `no-upload` | Hide the button that stamps a photo from the gallery using its saved GPS. |
 | `no-share` | Hide the Share button. |

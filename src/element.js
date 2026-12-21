@@ -3,7 +3,7 @@
 //   <script type="module" src="https://cdn.jsdelivr.net/npm/geo-tagger/src/element.js"></script>
 //   <geo-tagger style="height:100dvh"></geo-tagger>
 //
-// Attributes: google-maps-key, map-type, offline, timer (0|3|10), facing (environment|user),
+// Attributes: google-maps-key, map-type, offline, timer (seconds, 0 to 60), facing (environment|user),
 // no-upload, no-share, settings-button, no-branding, branding-label, branding-footer, file-suffix.
 // Properties: caption, places, note, branding, options (any GeoTagger option).
 // Events: geotag-stamped, geotag-download, geotag-error, geotag-settings, geotag-timerchange.
@@ -25,7 +25,7 @@ const ICON = {
 const CSS = `
 :host{--gt-accent:#ff6a1a;--gt-accent-ink:#1d0e04;--gt-bg:#0f0f0e;--gt-chrome:#1a1917;--gt-ink:#ecebe6;--gt-soft:#9b978e;--gt-line:#2e2c29;--gt-ok:#6cc47a;--gt-warn:#e3ad3b;--gt-bad:#f2604b;
   --gt-font:Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif;
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto;position:relative;min-height:420px;height:100%;background:var(--gt-bg);color:var(--gt-ink);font:15px/1.4 var(--gt-font);overflow:hidden;border-radius:var(--gt-radius,0);contain:content;-webkit-tap-highlight-color:transparent}
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);position:relative;min-height:420px;height:100%;background:var(--gt-bg);color:var(--gt-ink);font:15px/1.4 var(--gt-font);overflow:hidden;border-radius:var(--gt-radius,0);contain:content;-webkit-tap-highlight-color:transparent}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 svg{width:24px;height:24px;display:block}
@@ -55,7 +55,7 @@ video.mirror{transform:scaleX(-1)}
 .intro{position:absolute;left:0;right:0;bottom:0;padding:24px max(20px,env(safe-area-inset-left)) 28px}
 .intro h2{margin:0 0 10px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.01em;max-width:15em}
 .intro p{margin:0;color:var(--gt-soft);max-width:30em}
-.panel{background:var(--gt-chrome);border-top:1px solid var(--gt-line);padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.panel{min-width:0;background:var(--gt-chrome);border-top:1px solid var(--gt-line);padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .line{min-height:40px;display:flex;align-items:center;padding:8px 0;font-size:14px}
 .line:has(.status:not([hidden])) .readout{display:none!important}
 .readout{display:flex;gap:16px;width:100%;color:var(--gt-soft);font-variant-numeric:tabular-nums}
@@ -67,9 +67,12 @@ video.mirror{transform:scaleX(-1)}
 .introbar{padding:6px 0 4px}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0 4px}
 .controls .l{justify-self:start}.controls .r{justify-self:end}
-.side{width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--gt-line);border-radius:4px;color:var(--gt-ink);cursor:pointer}
+.side{width:50px;height:50px;display:grid;place-items:center;border-radius:50%;background:#262420;color:var(--gt-ink);cursor:pointer}
+.side:active{background:#302d29}
 .shutter{width:72px;height:72px;border-radius:50%;border:3px solid var(--gt-ink);padding:4px}
-.shutter span{display:block;width:100%;height:100%;border-radius:50%;background:var(--gt-ink);transition:transform .1s ease-out,border-radius .15s ease-out,background-color .15s}
+.shutter span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gt-ink);color:var(--gt-chrome);font:600 17px/1 var(--gt-font);font-variant-numeric:tabular-nums;transition:transform .1s ease-out,border-radius .15s ease-out,background-color .15s}
+.shutter.timed{border-color:var(--gt-accent)}
+.shutter.counting span{font-size:0}
 .shutter:active span{transform:scale(.92)}
 .shutter.counting span{background:var(--gt-bad);border-radius:6px;transform:scale(.5)}
 .btn{min-height:48px;padding:0 18px;border-radius:4px;font-weight:600}
@@ -78,6 +81,24 @@ video.mirror{transform:scaleX(-1)}
 .actions .btn{padding:0 12px;color:var(--gt-ink);font-weight:500}
 .actions .save{margin-left:auto;padding:0 22px;background:var(--gt-accent);color:var(--gt-accent-ink);font-weight:600}
 .actions [aria-expanded=true]{color:var(--gt-accent)}
+.dial{padding:2px 0 10px;border-bottom:1px solid var(--gt-line);margin-bottom:6px}
+.dialhead{display:flex;align-items:baseline;gap:10px;padding:4px 0 6px}
+.dialhead span{color:var(--gt-soft);font-size:14px}
+.dialhead output{font:600 22px/1 var(--gt-font);font-variant-numeric:tabular-nums;color:var(--gt-ink)}
+.dialhead output.on{color:var(--gt-accent)}
+.dialhead button{margin-left:auto;min-height:40px;padding:0 4px 0 12px;color:var(--gt-accent);font-weight:600}
+.ruler{position:relative;height:64px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;cursor:grab;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.ruler::-webkit-scrollbar{display:none}
+.ruler:focus-visible{outline:none}
+.dial:focus-within .needle{box-shadow:0 0 0 2px var(--gt-chrome),0 0 0 3px var(--gt-accent)}
+.track{display:flex;width:max-content;height:100%}
+.tick{flex:none;width:14px;height:100%;position:relative;scroll-snap-align:center}
+.tick::before{content:"";position:absolute;left:6px;top:4px;width:2px;height:10px;background:#5a5650;border-radius:1px}
+.tick.major::before{height:20px;background:var(--gt-ink)}
+.tick b{position:absolute;top:30px;left:7px;transform:translateX(-50%);font-weight:500;font-size:13px;color:var(--gt-soft);font-variant-numeric:tabular-nums}
+.dialwrap{position:relative}
+.needle{position:absolute;left:50%;top:0;width:3px;height:26px;margin-left:-1.5px;background:var(--gt-accent);border-radius:2px;pointer-events:none;z-index:1}
 .details{max-height:38vh;overflow:auto;border-bottom:1px solid var(--gt-line);padding:4px 0 12px}
 dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:8px 0 0;font-size:14px}
 dt{color:var(--gt-soft)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -90,7 +111,7 @@ const TEMPLATE = `
 <div class="top" id="top" part="top-bar">
   <span class="gps" id="gps" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="gpsText">Location off</span></span>
   <span class="spacer"></span>
-  <button class="timer" id="timer" aria-label="Self-timer" hidden>${ICON.timer}<span id="timerText">Off</span></button>
+  <button class="timer" id="timer" aria-label="Self-timer" aria-expanded="false" aria-controls="dial" hidden>${ICON.timer}<span id="timerText">Off</span></button>
   <button class="icon" id="settings" aria-label="Settings" hidden>${ICON.gear}</button>
 </div>
 <div class="view" part="viewport">
@@ -109,11 +130,17 @@ const TEMPLATE = `
     <div class="readout" id="live" aria-hidden="true" hidden></div>
     <div class="status" id="toast" role="alert" hidden></div>
   </div>
+  <div class="dial" id="dial" hidden>
+    <div class="dialhead"><span>Self-timer</span><output id="dialVal">Off</output><button id="dialDone">Done</button></div>
+    <div class="dialwrap"><div class="needle"></div>
+      <div class="ruler" id="ruler" role="slider" tabindex="0" aria-label="Self-timer in seconds" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><div class="track" id="track"></div></div>
+    </div>
+  </div>
   <div class="details" id="details" hidden><dl id="facts"></dl></div>
   <div class="introbar" id="introBar"><button class="btn main" id="start" part="start-button">Open camera</button></div>
   <div class="controls" id="camBar" hidden>
     <label class="side l" id="pickWrap" aria-label="Stamp a photo from your gallery" title="Stamp a photo from your gallery">${ICON.image}<input type="file" id="pick" accept="image/jpeg,image/*"></label>
-    <button class="shutter" id="shoot" aria-label="Take photo" disabled><span></span></button>
+    <button class="shutter" id="shoot" aria-label="Take photo" disabled><span id="shootNum"></span></button>
     <button class="side r" id="flip" aria-label="Switch camera">${ICON.flip}</button>
   </div>
   <div class="actions" id="resBar" hidden>
@@ -126,6 +153,7 @@ const TEMPLATE = `
 `;
 
 const BOOL = v => v !== null && v !== 'false';
+const MAX_TIMER = 60, TICK = 14;
 
 export class GeoTaggerElement extends HTMLElement {
   static get observedAttributes() {
@@ -206,7 +234,9 @@ export class GeoTaggerElement extends HTMLElement {
     $('start').addEventListener('click', () => this.start());
     $('shoot').addEventListener('click', () => this._pressShutter());
     $('flip').addEventListener('click', () => this._flip());
-    $('timer').addEventListener('click', () => this._setTimer([0, 3, 10][([0, 3, 10].indexOf(this.timerSecs) + 1) % 3], true));
+    $('timer').addEventListener('click', () => this._toggleDial());
+    $('dialDone').addEventListener('click', () => this._toggleDial(false));
+    this._buildDial();
     $('settings').addEventListener('click', () => this._emit('geotag-settings'));
     $('retake').addEventListener('click', () => this.retake());
     $('save').addEventListener('click', () => this.download());
@@ -260,11 +290,63 @@ export class GeoTaggerElement extends HTMLElement {
   _updateShutter() { if (!this.countdown) this.$('shoot').disabled = !(this.camera.active && this.location.last); }
 
   _setTimer(secs, user) {
-    this.timerSecs = [0, 3, 10].includes(secs) ? secs : 0;
-    this.$('timerText').textContent = this.timerSecs ? this.timerSecs + ' s' : 'Off';
-    this.$('timer').classList.toggle('on', !!this.timerSecs);
-    this.$('shoot').setAttribute('aria-label', this.timerSecs ? `Take photo in ${this.timerSecs} seconds` : 'Take photo');
-    if (user) this._emit('geotag-timerchange', { seconds: this.timerSecs });
+    const v = Math.round(+secs);
+    this.timerSecs = isFinite(v) ? Math.min(MAX_TIMER, Math.max(0, v)) : 0;
+    const t = this.timerSecs, label = t ? t + ' s' : 'Off';
+    this.$('timerText').textContent = label;
+    this.$('timer').classList.toggle('on', !!t);
+    this.$('dialVal').textContent = label; this.$('dialVal').classList.toggle('on', !!t);
+    this.$('ruler').setAttribute('aria-valuenow', String(t)); this.$('ruler').setAttribute('aria-valuetext', t ? `${t} seconds` : 'Off');
+    if (!this.countdown) this.$('shootNum').textContent = t ? String(t) : '';
+    this.$('shoot').classList.toggle('timed', !!t);
+    this.$('shoot').setAttribute('aria-label', t ? `Take photo in ${t} seconds` : 'Take photo');
+    if (user) this._emit('geotag-timerchange', { seconds: t });
+  }
+
+  // ---- self-timer dial: a horizontal ruler that snaps to whole seconds ----
+  _buildDial() {
+    const track = this.$('track'), ruler = this.$('ruler');
+    for (let i = 0; i <= MAX_TIMER; i++) {
+      const t = document.createElement('span');
+      t.className = 'tick' + (i % 5 === 0 ? ' major' : '');
+      if (i % 5 === 0) { const b = document.createElement('b'); b.textContent = i ? String(i) : 'Off'; t.appendChild(b); }
+      t.addEventListener('click', () => this._dialTo(i, true));
+      track.appendChild(t);
+    }
+    ruler.addEventListener('scroll', () => {
+      if (this._dialSetting) return;
+      const v = Math.round(ruler.scrollLeft / TICK);
+      if (v !== this.timerSecs) {
+        this._setTimer(v, true);
+        if (navigator.vibrate) try { navigator.vibrate(4); } catch (e) { /* not allowed */ }
+      }
+    }, { passive: true });
+    ruler.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (step) { e.preventDefault(); this._dialTo(this.timerSecs + step, true); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); this._dialTo(e.key === 'Home' ? 0 : MAX_TIMER, true); }
+      else if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); this._toggleDial(false); }
+    });
+  }
+
+  _dialTo(v, smooth) {
+    const ruler = this.$('ruler');
+    v = Math.min(MAX_TIMER, Math.max(0, v));
+    this._setTimer(v, true);
+    this._dialSetting = true;
+    ruler.scrollTo({ left: v * TICK, behavior: smooth ? 'smooth' : 'instant' });
+    clearTimeout(this._dialT); this._dialT = setTimeout(() => { this._dialSetting = false; }, smooth ? 400 : 50);
+  }
+
+  _toggleDial(open = this.$('dial').hidden) {
+    const d = this.$('dial');
+    d.hidden = !open; this.$('timer').setAttribute('aria-expanded', String(open));
+    if (open) {
+      const ruler = this.$('ruler'), pad = Math.max(0, ruler.clientWidth / 2 - TICK / 2);
+      this.$('track').style.padding = `0 ${pad}px`;
+      this._dialTo(this.timerSecs, false);
+      ruler.focus({ preventScroll: true });
+    }
   }
 
   _beep(long) {
@@ -286,6 +368,7 @@ export class GeoTaggerElement extends HTMLElement {
   }
 
   _pressShutter() {
+    if (!this.$('dial').hidden) this._toggleDial(false);
     if (this.countdown) { this._cancelCountdown(); return; }
     if (!this.camera.active) return;
     if (!this.timerSecs) { this.capture(); return; }
@@ -383,7 +466,7 @@ export class GeoTaggerElement extends HTMLElement {
     this._url = URL.createObjectURL(result.blob);
     img.src = this._url; img.hidden = false;
     this.$('video').hidden = true; this.$('intro').hidden = true; this.$('introBar').hidden = true; this.$('live').hidden = true;
-    this.$('camBar').hidden = true; this.$('resBar').hidden = false; this.$('timer').hidden = true;
+    this.$('camBar').hidden = true; this.$('resBar').hidden = false; this.$('timer').hidden = true; this.$('dial').hidden = true;
     const file = new File([result.blob], result.fileName, { type: 'image/jpeg' });
     this.$('share').hidden = this.hasAttribute('no-share') || !(navigator.canShare && navigator.canShare({ files: [file] }));
     const f = result.facts, pl = result.place, dl = this.$('facts');
@@ -398,7 +481,8 @@ export class GeoTaggerElement extends HTMLElement {
     });
     if (!quiet) {
       const note = result.mapNote || (!result.map && !this.tagger.options.offline ? 'The map didn\'t load, so a simple map is shown.' : '');
-      this._toast(note ? 'Stamped. ' + note : 'Stamped. Tap Save to keep it.', false, note ? 6000 : 3000);
+      const where = result.place && result.place.desc && result.place.desc.title ? ` at ${result.place.desc.title}` : '';
+      this._toast(note ? 'Stamped. ' + note : `Stamped${where}. Tap Save to keep it.`, false, note ? 6000 : 3500);
     }
     this._emit('geotag-stamped', result);
   }

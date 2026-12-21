@@ -135,7 +135,7 @@ declare global {
     'geotag-download': CustomEvent<StampResult>;
     'geotag-error': CustomEvent<{ error: unknown; stage: 'camera' | 'capture' | 'file' }>;
     'geotag-settings': CustomEvent<undefined>;
-    'geotag-timerchange': CustomEvent<{ seconds: 0 | 3 | 10 }>;
+    'geotag-timerchange': CustomEvent<{ seconds: number }>;
   }
 }
 

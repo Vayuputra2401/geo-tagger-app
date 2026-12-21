@@ -2,6 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LocationWatcher } from '../src/index.js';
 
+// Node 18 has EventTarget but no CustomEvent (browsers have both), so give the tests a minimal one.
+if (!globalThis.CustomEvent) {
+  globalThis.CustomEvent = class CustomEvent extends Event {
+    constructor(type, init = {}) { super(type, init); this.detail = init.detail ?? null; }
+  };
+}
+
 // A stand-in for navigator.geolocation. watchPosition reports one fix and then nothing more,
 // the way a phone held still behaves; getCurrentPosition answers however the test says.
 function fakeGeo({ current } = {}) {

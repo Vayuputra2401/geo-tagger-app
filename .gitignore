@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+# Never commit API keys. The app keeps your Google Maps key in the browser only.
+maps-key.js
+.env
+.env.*

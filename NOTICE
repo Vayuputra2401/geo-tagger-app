@@ -1,0 +1,13 @@
+Geo Tagger
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party data and services:
+
+geo/ contains post office names, PIN codes and locations derived from the
+All India Pincode Directory published by India Post on the Open Government
+Data Platform India (data.gov.in), under the Government Open Data License - India.
+
+Maps and addresses are fetched at run time from OpenStreetMap
+(© OpenStreetMap contributors, data under the Open Database License) or,
+when the user supplies their own key, from Google Maps Platform under
+Google's terms. No map data is bundled.

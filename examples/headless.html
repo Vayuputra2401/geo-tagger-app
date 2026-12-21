@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geo-tagger headless API example</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px} video,img{width:100%;border-radius:12px;background:#000} button{font:inherit;padding:10px 16px;margin:8px 8px 8px 0}</style>
+</head>
+<body>
+<h1>Your own UI on top of the API</h1>
+<p>No custom element here: this page draws its own buttons and uses <code>Camera</code> and <code>GeoTagger</code> directly.</p>
+<video id="v" playsinline muted></video>
+<div><button id="start">Start camera</button><button id="snap" disabled>Take photo</button></div>
+<p id="status"></p>
+<img id="out" alt="">
+<script type="module">
+  import { GeoTagger, Camera } from '../src/index.js';
+  const $ = id => document.getElementById(id);
+  const tagger = new GeoTagger({ branding: { show: false }, time: { hour12: false } });
+  const camera = new Camera($('v'));
+  tagger.addEventListener('progress', e => { $('status').textContent = e.detail.step === 'location' ? 'Getting GPS…' : 'Finding the place…'; });
+  $('start').onclick = async () => { tagger.location.start(); await camera.start(); $('snap').disabled = false; };
+  $('snap').onclick = async () => {
+    const result = await tagger.stampFrame(await camera.grab());
+    $('out').src = URL.createObjectURL(result.blob);
+    $('status').textContent = `${result.fileName}: ${result.place.desc ? result.place.desc.line : 'no address'} (from ${result.place.source || 'nothing'})`;
+  };
+</script>
+</body>
+</html>

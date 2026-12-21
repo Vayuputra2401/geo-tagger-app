@@ -57,7 +57,7 @@ Methods: `start()`, `stop()`, `capture()`, `stampFile(file)`, `restamp()`, `reta
 
 Events, all bubbling: `geotag-stamped` (detail is the result, with `blob`, `fileName`, `facts`, `place`), `geotag-download` (cancel it with `preventDefault()` to handle saving yourself), `geotag-error`, `geotag-settings` and `geotag-timerchange`.
 
-Restyle it with CSS custom properties on the element: `--gt-accent`, `--gt-accent-ink`, `--gt-bg`, `--gt-font` and `--gt-radius`. The viewport, intro, start button and download button are exposed as CSS parts.
+Restyle it with CSS custom properties on the element: `--gt-accent` (the main button), `--gt-accent-ink`, `--gt-bg` (around the viewfinder), `--gt-chrome` (the top and bottom bars), `--gt-ink`, `--gt-soft`, `--gt-line`, `--gt-font` and `--gt-radius`. The top bar, viewport, intro, bottom panel, start button and save button are exposed as CSS parts (`top-bar`, `viewport`, `intro`, `panel`, `start-button`, `download-button`). The element loads no web fonts; it uses Archivo when the page provides it and falls back to Helvetica or Arial.
 
 ### Build your own interface
 

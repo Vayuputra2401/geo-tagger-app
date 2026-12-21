@@ -1,5 +1,5 @@
 // Lets the app open without a connection. Network first, so updates show at once; cache as fallback.
-const CACHE = 'geo-tagger-v1';
+const CACHE = 'geo-tagger-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'src/index.js', 'src/element.js', 'src/geotagger.js',
   'src/geolocation.js', 'src/camera.js', 'src/address.js', 'src/map.js', 'src/stamp.js', 'src/exif.js', 'src/time.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

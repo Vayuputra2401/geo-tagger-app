@@ -209,11 +209,11 @@ function code(s) {
   if (kind === 'react') {
     const props = [...attrs.map(([k, v]) => num.has(k) ? `${camel(k)}={${v}}` : `${camel(k)}="${v}"`), ...bools.map(camel),
       ...(cap ? [`caption={${cap}}`] : []), `style={${style}}`, `onStamped={(r) => upload(r.blob, r.fileName)}`];
-    return `import { GeoTagger } from 'geo-tagger/react';\n\nexport function Camera() {\n  return (\n    <GeoTagger\n${props.map(p => '      ' + p).join('\n')}\n    />\n  );\n}`;
+    return `import { GeoTagger } from 'terrastamp/react';\n\nexport function Camera() {\n  return (\n    <GeoTagger\n${props.map(p => '      ' + p).join('\n')}\n    />\n  );\n}`;
   }
   const props = [...attrs.map(([k, v]) => num.has(k) ? `:${k}="${v}"` : `${k}="${v}"`), ...bools,
     ...(cap ? [`:caption="${cap.replace(/"/g, '&quot;')}"`] : []), `:style="${style.replace(/"/g, '&quot;')}"`, `@stamped="(r) => upload(r.blob, r.fileName)"`];
-  return `<script setup>\nimport { GeoTagger } from 'geo-tagger/vue';\n<\/script>\n\n<template>\n  <GeoTagger\n${props.map(p => '    ' + p).join('\n')}\n  />\n</template>`;
+  return `<script setup>\nimport { GeoTagger } from 'terrastamp/vue';\n<\/script>\n\n<template>\n  <GeoTagger\n${props.map(p => '    ' + p).join('\n')}\n  />\n</template>`;
 }
 
 function update() { const s = state(); drawPreview(s); apply(s); $('code').textContent = code(s); }

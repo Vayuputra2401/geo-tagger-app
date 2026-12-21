@@ -1,4 +1,4 @@
-// Type declarations for geo-tagger.
+// Type declarations for terrastamp.
 
 export interface Facts {
   lat: number;
@@ -135,7 +135,7 @@ export class GeoTagger extends EventTarget {
   render(result: StampResult): Promise<StampResult>;
 }
 
-/** The <geo-tagger> element. Import 'geo-tagger/element' to register it. */
+/** The <geo-tagger> element. Import 'terrastamp/element' to register it. */
 export interface GeoTaggerElement extends HTMLElement {
   caption: CaptionLine[];
   places: SavedPlace[];

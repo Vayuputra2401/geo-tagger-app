@@ -1,6 +1,6 @@
 // React wrapper for <geo-tagger>. Needs React 17 or later (peer dependency) and a bundler.
 //
-//   import { GeoTagger } from 'geo-tagger/react';
+//   import { GeoTagger } from 'terrastamp/react';
 //   <GeoTagger offline timer={3} caption={[{ text: 'Site 4', style: 'title' }]}
 //              onStamped={r => upload(r.blob, r.fileName)} style={{ height: '100vh' }} />
 //

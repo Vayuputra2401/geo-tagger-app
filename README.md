@@ -1,6 +1,6 @@
 # Geo Tagger
 
-A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API.
+A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API. The package is called **terrastamp** on npm.
 
 **Try it on your phone:** https://vayuputra2401.github.io/geo-tagger-app/
 
@@ -47,7 +47,7 @@ If you'd rather draw your own buttons, skip the element and use the JavaScript A
 
 A few things to know today:
 
-The package is not on npm yet, so `npm install geo-tagger` doesn't work. Use the jsDelivr lines above until it is published. After that you can pin a version, for example `https://cdn.jsdelivr.net/npm/geo-tagger@1/src/element.js`, or install it with `npm install geo-tagger` and `import 'geo-tagger/element'`.
+The package is named terrastamp on npm (the camera tag is still `<geo-tagger>`). Until 1.0.0 is published, `npm install terrastamp` won't work, so use the jsDelivr lines above. After that you can pin a version, for example `https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js`, or install it with `npm install terrastamp` and `import 'terrastamp/element'`.
 
 jsDelivr caches `@main` for up to a day, so a page may not see the newest changes at once. For a site that shouldn't change under you, replace `@main` with a release tag or a commit hash.
 
@@ -117,7 +117,7 @@ For deeper changes, these CSS parts are exposed: `top-bar`, `gps`, `viewport`, `
 Both wrappers ship with the package and need a bundler (Vite, Next.js, Nuxt and so on). Every attribute is a camelCase prop, and events are callbacks.
 
 ```jsx
-import { GeoTagger } from 'geo-tagger/react';
+import { GeoTagger } from 'terrastamp/react';
 
 <GeoTagger
   offline
@@ -131,7 +131,7 @@ import { GeoTagger } from 'geo-tagger/react';
 
 ```vue
 <script setup>
-import { GeoTagger } from 'geo-tagger/vue';
+import { GeoTagger } from 'terrastamp/vue';
 </script>
 
 <template>
@@ -146,7 +146,7 @@ React 17 or later and Vue 3 are optional peer dependencies: install whichever yo
 Everything the element does is available as plain ES modules.
 
 ```js
-import { GeoTagger, Camera } from 'geo-tagger';
+import { GeoTagger, Camera } from 'terrastamp';
 
 const tagger = new GeoTagger({ googleMapsKey: '', offline: false, time: { hour12: false } });
 const camera = new Camera(document.querySelector('video'));

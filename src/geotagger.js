@@ -36,7 +36,7 @@ const DEFAULTS = {
   sharpenMs: 12000,       // ...for up to this long
   quality: 0.92,
   fileSuffix: 'geotag',
-  software: 'geo-tagger'
+  software: 'terrastamp'
 };
 
 export class GeoTagger extends EventTarget {

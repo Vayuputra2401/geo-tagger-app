@@ -1,6 +1,6 @@
 // <geo-tagger>: a drop-in camera that stamps photos with the device's live GPS position and time.
 //
-//   <script type="module" src="https://cdn.jsdelivr.net/npm/geo-tagger/src/element.js"></script>
+//   <script type="module" src="https://cdn.jsdelivr.net/npm/terrastamp/src/element.js"></script>
 //   <geo-tagger style="height:100dvh"></geo-tagger>
 //
 // Attributes: google-maps-key, map-type, offline, timer (seconds, 0 to 60), facing (environment|user),

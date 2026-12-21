@@ -4,7 +4,7 @@ All notable changes to this project are written down here. Versions follow [sema
 
 ## 1.0.0 (not yet published)
 
-The first release as a package.
+The first release as a package, published on npm as `terrastamp`. The camera element keeps the tag name `<geo-tagger>`.
 
 ### Camera element `<geo-tagger>`
 - Full-screen camera that stamps each photo with the device's live GPS position, address, map and time, and writes EXIF GPS and time tags into the JPEG.
@@ -20,7 +20,7 @@ The first release as a package.
 - TypeScript types.
 
 ### Framework wrappers
-- `geo-tagger/react` and `geo-tagger/vue` components.
+- `terrastamp/react` and `terrastamp/vue` components.
 
 ### App and project
 - The GitHub Pages app is built on the element, with settings for a caption, saved places, a Google key and offline mode.

@@ -37,13 +37,32 @@ export class LocationWatcher extends EventTarget {
   /** Age of the last fix in seconds, or Infinity. */
   age() { return this.last ? (Date.now() - this.last.timestamp) / 1000 : Infinity; }
 
-  /** A fix no older than maxAgeMs, asking the device for a new one when needed. */
-  fresh(maxAgeMs = 10000) {
+  /**
+   * A fix no older than maxAgeMs, asking the device for a new one when needed.
+   *
+   * Phones only report a new position through watchPosition when it changes, so a phone held
+   * still (on a self-timer, say) can keep the same fix for a long time. When the device can't
+   * give a newer fix, the last watched fix is used if it is under fallbackMs old: the watch is
+   * still running and has reported no move. Its own timestamp still goes into the EXIF tags.
+   */
+  fresh(maxAgeMs = 10000, { fallbackMs = 60000, timeoutMs = 15000 } = {}) {
     if (this.last && Date.now() - this.last.timestamp < maxAgeMs) return Promise.resolve(this.last);
     if (!this.geo) return Promise.reject(Object.assign(new Error('No geolocation in this browser'), { code: 2 }));
-    return new Promise((res, rej) => this.geo.getCurrentPosition(p => { this.last = p; res(p); }, rej,
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }));
+    if (!this._pending) {
+      this._pending = new Promise((res, rej) => this.geo.getCurrentPosition(
+        p => { this._pending = null; this.last = p; res(p); },
+        e => { this._pending = null; rej(e); },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: timeoutMs }));
+    }
+    return this._pending.catch(e => {
+      const watching = this.watchId !== null && !(this.error && this.error.code === 1);
+      if (watching && this.last && Date.now() - this.last.timestamp < fallbackMs) return this.last;
+      throw e;
+    });
   }
+
+  /** Ask the device for a new fix in the background, for example while a self-timer counts down. */
+  refresh() { this.fresh(0).catch(() => {}); }
 
   /**
    * Wait up to `ms` for a fix of `goodMetres` accuracy or better, starting from `first`.

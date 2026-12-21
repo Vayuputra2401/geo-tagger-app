@@ -110,7 +110,8 @@ export class LocationWatcher extends EventTarget {
   start(): void;
   stop(): void;
   age(): number;
-  fresh(maxAgeMs?: number): Promise<GeolocationPosition>;
+  fresh(maxAgeMs?: number, options?: { fallbackMs?: number; timeoutMs?: number }): Promise<GeolocationPosition>;
+  refresh(): void;
   sharpen(first: GeolocationPosition, goodMetres?: number, ms?: number): Promise<GeolocationPosition>;
   capture(goodMetres?: number, ms?: number): Promise<GeolocationPosition>;
 }

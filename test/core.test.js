@@ -22,7 +22,7 @@ test('EXIF written from a live fix reads back the same position, altitude, accur
   assert.equal(back.when, '2026:12:21 15:00:15');
   assert.equal(back.offset, '+05:30');
   assert.equal(back.raw.i0[0x010E].val, 'Test place');
-  assert.equal(back.raw.i0[0x0131].val, 'geo-tagger');
+  assert.equal(back.raw.i0[0x0131].val, 'terrastamp');
   assert.equal(back.raw.gps[0x1D].val, '2026:12:21');
 });
 

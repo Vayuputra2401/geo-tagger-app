@@ -127,7 +127,7 @@ const MIME = { jpeg: 'image/jpeg', jpg: 'image/jpeg', webp: 'image/webp', png: '
  * Encode a stamped canvas. JPEG gets EXIF GPS, time and description tags unless exif is false;
  * WebP and PNG carry no EXIF. Returns { blob, fileName, type }.
  */
-export async function encodeImage(cv, facts, place, { format = 'jpeg', quality = 0.92, exif = true, software = 'geo-tagger', fileSuffix = 'geotag' } = {}) {
+export async function encodeImage(cv, facts, place, { format = 'jpeg', quality = 0.92, exif = true, software = 'terrastamp', fileSuffix = 'geotag' } = {}) {
   const type = MIME[String(format).toLowerCase()] || 'image/jpeg';
   const q = Math.min(1, Math.max(0.1, +quality || 0.92));
   const blob = await new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('Could not encode the photo'))), type, q));

@@ -1,5 +1,5 @@
 {
-  "name": "geo-tagger",
+  "name": "terrastamp",
   "version": "1.0.0",
   "description": "Stamp photos with the device's live GPS position, address, map and time. A drop-in <geo-tagger> camera element and a small ES module API, no dependencies, no build step.",
   "type": "module",

@@ -1,6 +1,6 @@
 // Vue 3 wrapper for <geo-tagger>. Needs Vue 3 (peer dependency) and a bundler.
 //
-//   import { GeoTagger } from 'geo-tagger/vue';
+//   import { GeoTagger } from 'terrastamp/vue';
 //   <GeoTagger offline :timer="3" :caption="[{ text: 'Site 4', style: 'title' }]"
 //              @stamped="r => upload(r.blob, r.fileName)" style="height:100vh" />
 //

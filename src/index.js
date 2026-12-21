@@ -1,4 +1,4 @@
-// geo-tagger: stamp photos with the device's live GPS position, address, map and time.
+// terrastamp: stamp photos with the device's live GPS position, address, map and time.
 // Import what you need, or import './element.js' for the ready-made <geo-tagger> camera.
 
 export { GeoTagger, NoLocationError } from './geotagger.js';

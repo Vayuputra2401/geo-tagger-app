@@ -107,7 +107,7 @@ function entry(tag, type, val) {
  * facts: { when, offset, desc, make, model, raw: { gps } } as made by photoFacts or gpsFromFix.
  * w, h: pixel size of the final image. software: the Software tag.
  */
-export function buildExif(f, w, h, software = 'geo-tagger') {
+export function buildExif(f, w, h, software = 'terrastamp') {
   const keep = (src, tag) => (src && src[tag] ? entry(tag, src[tag].type, src[tag].val) : null);
   const i0 = [entry(0x0112, 3, [1]), entry(0x0131, 2, software),
     entry(0x011A, 5, [[72, 1]]), entry(0x011B, 5, [[72, 1]]), entry(0x0128, 3, [2])];

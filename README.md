@@ -20,10 +20,10 @@ Photos never leave the device unless you share or upload them. To print an addre
 
 ### How the package works
 
-Geo Tagger is plain JavaScript files with no dependencies and no build step, so a web page can load it straight from this GitHub repository through the free jsDelivr CDN. Two lines give your page the whole camera: one loads the code, the other places the camera.
+Geo Tagger is plain JavaScript files with no dependencies and no build step. It is published on npm as [terrastamp](https://www.npmjs.com/package/terrastamp), so a web page can load it through the free jsDelivr CDN without installing anything. Two lines give your page the whole camera: one loads the code, the other places the camera.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js"></script>
 
 <geo-tagger style="height: 100vh"></geo-tagger>
 ```
@@ -43,13 +43,13 @@ That is all a visitor needs to open the camera, take a geo-stamped photo and sav
 </script>
 ```
 
-If you'd rather draw your own buttons, skip the element and use the JavaScript API: `import { GeoTagger, Camera } from 'https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/index.js'`, start a `Camera` on your own `<video>`, and call `await tagger.stampFrame(await camera.grab())` to get the same result. See [Build your own interface](#build-your-own-interface) below and `examples/` for working pages.
+If you'd rather draw your own buttons, skip the element and use the JavaScript API: `import { GeoTagger, Camera } from 'https://cdn.jsdelivr.net/npm/terrastamp@1/src/index.js'`, start a `Camera` on your own `<video>`, and call `await tagger.stampFrame(await camera.grab())` to get the same result. See [Build your own interface](#build-your-own-interface) below and `examples/` for working pages.
 
 A few things to know today:
 
-The package is published on npm as [terrastamp](https://www.npmjs.com/package/terrastamp) (the camera tag is still `<geo-tagger>`). You can pin a version, for example `https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js`, or install it with `npm install terrastamp` and `import 'terrastamp/element'`.
+The package is named terrastamp, but the camera tag is still `<geo-tagger>`. With a bundler, install it with `npm install terrastamp` and `import 'terrastamp/element'`.
 
-jsDelivr caches `@main` for up to a day, so a page may not see the newest changes at once. For a site that shouldn't change under you, replace `@main` with a release tag or a commit hash.
+`terrastamp@1` follows the newest 1.x release. Pin an exact version such as `terrastamp@1.0.0` for a site that shouldn't change under you. To try changes merged since the last release, load `https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js` instead; jsDelivr caches `@main` for up to a day.
 
 The page needs HTTPS (or `localhost` while developing), because browsers only allow the camera and location on secure pages.
 
@@ -176,7 +176,13 @@ OpenStreetMap's public servers are run by volunteers and have usage policies for
 
 ## Releasing (maintainers)
 
-Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one: update the version in `package.json` and the changelog, merge to `main`, then create a GitHub release with a tag like `v1.0.0` that matches the version. The **Publish to npm** workflow runs the tests and publishes through npm trusted publishing, so no npm token is stored in the repo and every version carries provenance.
+Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one:
+
+1. Update the version in `package.json` and add it to the changelog, then merge to `main`.
+2. Create a GitHub release targeting `main`, and type a new tag such as `v1.1.0` that matches the version. Don't pick an existing tag: the release builds from the commit the tag points at.
+3. The **Publish to npm** workflow checks the tag against `package.json`, runs the tests and publishes.
+
+Publishing uses npm trusted publishing, so no npm token or repository secret is needed and every version carries provenance. On npmjs.com, terrastamp lists GitHub Actions with this repository and the workflow `publish.yml` as its trusted publisher. If the workflow file is renamed, update that setting too. npm can take a few minutes to show a new version after the workflow finishes.
 
 ## Run it locally
 

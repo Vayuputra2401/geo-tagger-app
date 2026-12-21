@@ -2,7 +2,7 @@
 
 All notable changes to this project are written down here. Versions follow [semantic versioning](https://semver.org/): a patch release fixes bugs, a minor release adds features without breaking anything, and a major release may change the API.
 
-## 1.0.0 (not yet published)
+## 1.0.0 (2026-12-21)
 
 The first release as a package, published on npm as `terrastamp`. The camera element keeps the tag name `<geo-tagger>`.
 

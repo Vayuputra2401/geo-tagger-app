@@ -47,7 +47,7 @@ If you'd rather draw your own buttons, skip the element and use the JavaScript A
 
 A few things to know today:
 
-The package is named terrastamp on npm (the camera tag is still `<geo-tagger>`). Until 1.0.0 is published, `npm install terrastamp` won't work, so use the jsDelivr lines above. After that you can pin a version, for example `https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js`, or install it with `npm install terrastamp` and `import 'terrastamp/element'`.
+The package is published on npm as [terrastamp](https://www.npmjs.com/package/terrastamp) (the camera tag is still `<geo-tagger>`). You can pin a version, for example `https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js`, or install it with `npm install terrastamp` and `import 'terrastamp/element'`.
 
 jsDelivr caches `@main` for up to a day, so a page may not see the newest changes at once. For a site that shouldn't change under you, replace `@main` with a release tag or a commit hash.
 
@@ -176,7 +176,7 @@ OpenStreetMap's public servers are run by volunteers and have usage policies for
 
 ## Releasing (maintainers)
 
-Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one: update the version in `package.json` and the changelog, merge to `main`, then create a GitHub release with a tag like `v1.0.0` that matches the version. The **Publish to npm** workflow runs the tests and publishes with provenance. It needs a repository secret named `NPM_TOKEN` holding an npm automation token.
+Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one: update the version in `package.json` and the changelog, merge to `main`, then create a GitHub release with a tag like `v1.0.0` that matches the version. The **Publish to npm** workflow runs the tests and publishes through npm trusted publishing, so no npm token is stored in the repo and every version carries provenance.
 
 ## Run it locally
 

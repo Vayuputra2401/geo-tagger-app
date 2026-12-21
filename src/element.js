@@ -4,7 +4,11 @@
 //   <geo-tagger style="height:100dvh"></geo-tagger>
 //
 // Attributes: google-maps-key, map-type, offline, timer (seconds, 0 to 60), facing (environment|user),
-// no-upload, no-share, settings-button, no-branding, branding-label, branding-footer, file-suffix.
+// no-upload, no-share, settings-button, no-branding, branding-label, branding-footer, file-suffix,
+// lang, stamp-fields, stamp-position, stamp-scale, date-format, clock, format, quality, no-exif.
+// CSS variables: --gt-accent, --gt-accent-ink, --gt-bg, --gt-chrome, --gt-ink, --gt-soft, --gt-line,
+// --gt-ok, --gt-warn, --gt-bad, --gt-font, --gt-radius, and for the stamp drawn on the photo:
+// --gt-stamp-panel, --gt-stamp-ink, --gt-stamp-muted, --gt-stamp-badge, --gt-stamp-font.
 // Properties: caption, places, note, branding, options (any GeoTagger option).
 // Events: geotag-stamped, geotag-download, geotag-error, geotag-settings, geotag-timerchange.
 // Methods: start(), stop(), capture(), stampFile(file), retake(), download(), share(), restamp().
@@ -109,7 +113,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 const TEMPLATE = `
 <style>${CSS}</style>
 <div class="top" id="top" part="top-bar">
-  <span class="gps" id="gps" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="gpsText">Location off</span></span>
+  <span class="gps" id="gps" part="gps" role="status" aria-live="polite"><span class="dot" id="dot"></span><span id="gpsText">Location off</span></span>
   <span class="spacer"></span>
   <button class="timer" id="timer" aria-label="Self-timer" aria-expanded="false" aria-controls="dial" hidden>${ICON.timer}<span id="timerText">Off</span></button>
   <button class="icon" id="settings" aria-label="Settings" hidden>${ICON.gear}</button>
@@ -128,19 +132,19 @@ const TEMPLATE = `
 <div class="panel" part="panel">
   <div class="line">
     <div class="readout" id="live" aria-hidden="true" hidden></div>
-    <div class="status" id="toast" role="alert" hidden></div>
+    <div class="status" id="toast" part="status" role="alert" hidden></div>
   </div>
-  <div class="dial" id="dial" hidden>
+  <div class="dial" id="dial" part="timer-dial" hidden>
     <div class="dialhead"><span>Self-timer</span><output id="dialVal">Off</output><button id="dialDone">Done</button></div>
     <div class="dialwrap"><div class="needle"></div>
       <div class="ruler" id="ruler" role="slider" tabindex="0" aria-label="Self-timer in seconds" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><div class="track" id="track"></div></div>
     </div>
   </div>
-  <div class="details" id="details" hidden><dl id="facts"></dl></div>
+  <div class="details" id="details" part="details" hidden><dl id="facts"></dl></div>
   <div class="introbar" id="introBar"><button class="btn main" id="start" part="start-button">Open camera</button></div>
   <div class="controls" id="camBar" hidden>
     <label class="side l" id="pickWrap" aria-label="Stamp a photo from your gallery" title="Stamp a photo from your gallery">${ICON.image}<input type="file" id="pick" accept="image/jpeg,image/*"></label>
-    <button class="shutter" id="shoot" aria-label="Take photo" disabled><span id="shootNum"></span></button>
+    <button class="shutter" id="shoot" part="shutter" aria-label="Take photo" disabled><span id="shootNum"></span></button>
     <button class="side r" id="flip" aria-label="Switch camera">${ICON.flip}</button>
   </div>
   <div class="actions" id="resBar" hidden>
@@ -158,7 +162,8 @@ const MAX_TIMER = 60, TICK = 14;
 export class GeoTaggerElement extends HTMLElement {
   static get observedAttributes() {
     return ['google-maps-key', 'map-type', 'offline', 'timer', 'facing', 'no-upload', 'no-share', 'settings-button',
-      'no-branding', 'branding-label', 'branding-footer', 'file-suffix'];
+      'no-branding', 'branding-label', 'branding-footer', 'file-suffix', 'lang', 'stamp-fields', 'stamp-position',
+      'stamp-scale', 'date-format', 'clock', 'format', 'quality', 'no-exif'];
   }
 
   constructor() {
@@ -199,7 +204,25 @@ export class GeoTaggerElement extends HTMLElement {
     if (this.hasAttribute('no-branding')) branding.show = false;
     if (a('branding-label') !== null) branding.label = a('branding-label');
     if (a('branding-footer') !== null) branding.footer = a('branding-footer');
+    const css = this._stampTheme();
+    if (css.badge && !branding.color) branding.color = css.badge;
+    const fields = (a('stamp-fields') || '').split(/[\s,]+/).filter(Boolean);
+    const time = {};
+    if (a('date-format')) time.dateOrder = a('date-format');
+    if (a('clock') === '24') time.hour12 = false;
+    const style = { ...css.style };
+    if (a('stamp-position') === 'top') style.position = 'top';
+    if (a('stamp-scale')) style.scale = parseFloat(a('stamp-scale'));
+    const q = parseFloat(a('quality'));
     this.tagger.configure({
+      language: a('lang') || 'en',
+      fields: fields.length ? fields : null,
+      time: Object.keys(time).length ? time : undefined,
+      stampStyle: Object.keys(style).length ? style : undefined,
+      font: css.font || undefined,
+      format: a('format') || 'jpeg',
+      quality: isFinite(q) ? q : 0.92,
+      exif: !this.hasAttribute('no-exif'),
       googleMapsKey: a('google-maps-key') || '',
       mapType: a('map-type') || 'hybrid',
       offline: BOOL(a('offline')),
@@ -210,6 +233,17 @@ export class GeoTaggerElement extends HTMLElement {
     });
     this.$('pickWrap').hidden = this.hasAttribute('no-upload');
     this.$('settings').hidden = !this.hasAttribute('settings-button');
+  }
+
+  /** Stamp colours and font from CSS variables on the element, so a page can theme the stamp with CSS. */
+  _stampTheme() {
+    if (!this.isConnected) return { style: {} };
+    const cs = getComputedStyle(this), v = n => cs.getPropertyValue(n).trim();
+    const style = {};
+    if (v('--gt-stamp-panel')) style.panel = v('--gt-stamp-panel');
+    if (v('--gt-stamp-ink')) style.ink = v('--gt-stamp-ink');
+    if (v('--gt-stamp-muted')) style.muted = v('--gt-stamp-muted');
+    return { style, badge: v('--gt-stamp-badge'), font: v('--gt-stamp-font') };
   }
 
   connectedCallback() {
@@ -418,6 +452,7 @@ export class GeoTaggerElement extends HTMLElement {
     if (!this.camera.active) return null;
     this.$('shoot').disabled = true;
     const when = new Date();
+    this._sync();
     const fl = this.$('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     try {
       const bmp = await this.camera.grab();
@@ -435,6 +470,7 @@ export class GeoTaggerElement extends HTMLElement {
   /** Stamp a photo file using the GPS and time saved inside it. */
   async stampFile(file) {
     try {
+      this._sync();
       this._busy('Reading the photo…');
       const result = await this.tagger.stampFile(file);
       this._show(result);

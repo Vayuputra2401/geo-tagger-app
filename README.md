@@ -4,6 +4,8 @@ A free, open-source GPS map camera that runs in the browser. Every photo is stam
 
 **Try it on your phone:** https://vayuputra2401.github.io/geo-tagger-app/
 
+**Try every setting and copy the code:** https://vayuputra2401.github.io/geo-tagger-app/playground.html
+
 It needs HTTPS and permission for the camera and location. Add it to your home screen and it opens like an installed app.
 
 ## Honest by design
@@ -45,7 +47,7 @@ If you'd rather draw your own buttons, skip the element and use the JavaScript A
 
 A few things to know today:
 
-The package is not on npm yet, so `npm install geo-tagger` doesn't work. Use the jsDelivr lines above until it is published; after that, `https://cdn.jsdelivr.net/npm/geo-tagger/src/element.js` or `npm install geo-tagger` with `import 'geo-tagger/element'` will work too.
+The package is not on npm yet, so `npm install geo-tagger` doesn't work. Use the jsDelivr lines above until it is published. After that you can pin a version, for example `https://cdn.jsdelivr.net/npm/geo-tagger@1/src/element.js`, or install it with `npm install geo-tagger` and `import 'geo-tagger/element'`.
 
 jsDelivr caches `@main` for up to a day, so a page may not see the newest changes at once. For a site that shouldn't change under you, replace `@main` with a release tag or a commit hash.
 
@@ -66,6 +68,15 @@ The page needs HTTPS (or `localhost` while developing), because browsers only al
 | `no-branding` | Leave out the small badge and footer line. |
 | `branding-label`, `branding-footer` | Your own badge text and footer line. |
 | `file-suffix` | End of the saved file name, `geotag` by default (`20261221_150405_geotag.jpg`). |
+| `stamp-fields` | Which parts the stamp shows, comma-separated: `caption`, `title`, `address`, `coords`, `accuracy`, `time`, `note`, `map`, `branding`. All by default. |
+| `stamp-position` | `bottom` (default) or `top`. |
+| `stamp-scale` | Size of the stamp, `0.5` to `2`; `1` by default. |
+| `date-format` | `dmy` (default, 21/12/2026), `mdy` (12/21/2026) or `ymd` (2026-12-21). |
+| `clock` | `12` (default) or `24`. |
+| `lang` | Language for addresses and the weekday, such as `hi`, `bn`, `fr` or `ja`. The camera's own buttons stay in English for now. |
+| `format` | `jpeg` (default), `webp` or `png`. Only JPEG carries EXIF tags. |
+| `quality` | JPEG or WebP quality, `0.1` to `1`; `0.92` by default. |
+| `no-exif` | Write no EXIF tags (GPS, time) into the file. The stamp is still drawn. |
 
 Set these as JavaScript properties: `caption` (lines printed above the address, each `{ text, style: 'title' | 'body' }`), `note` (a line under the time), `places` (saved places, see below), `branding` (`{ show, label, footer, color }`) and `options` (any `GeoTagger` option below).
 
@@ -73,7 +84,62 @@ Methods: `start()`, `stop()`, `capture()`, `stampFile(file)`, `restamp()`, `reta
 
 Events, all bubbling: `geotag-stamped` (detail is the result, with `blob`, `fileName`, `facts`, `place`), `geotag-download` (cancel it with `preventDefault()` to handle saving yourself), `geotag-error`, `geotag-settings` and `geotag-timerchange`.
 
-Restyle it with CSS custom properties on the element: `--gt-accent` (the main button), `--gt-accent-ink`, `--gt-bg` (around the viewfinder), `--gt-chrome` (the top and bottom bars), `--gt-ink`, `--gt-soft`, `--gt-line`, `--gt-font` and `--gt-radius`. The top bar, viewport, intro, bottom panel, start button and save button are exposed as CSS parts (`top-bar`, `viewport`, `intro`, `panel`, `start-button`, `download-button`). The element loads no web fonts; it uses Archivo when the page provides it and falls back to Helvetica or Arial.
+### Theming
+
+Restyle the camera and the stamp with CSS, no fork needed. Set these custom properties on the element or any parent:
+
+| Property | What it styles |
+| --- | --- |
+| `--gt-accent`, `--gt-accent-ink` | The main button (Open camera, Save) and active controls, and the text on it. |
+| `--gt-bg`, `--gt-chrome` | Around the viewfinder, and the top and bottom bars. |
+| `--gt-ink`, `--gt-soft`, `--gt-line` | Main text, secondary text, divider lines. |
+| `--gt-ok`, `--gt-warn`, `--gt-bad` | GPS quality colours and error text. |
+| `--gt-font`, `--gt-radius` | The camera's typeface and the element's corner radius. |
+| `--gt-stamp-panel` | Background of the stamp's text panel, any CSS colour (use `rgba` for see-through). |
+| `--gt-stamp-ink`, `--gt-stamp-muted` | Stamp text, and caption lines and divider. |
+| `--gt-stamp-badge` | Colour of the small badge on the stamp. |
+| `--gt-stamp-font` | Typeface drawn on the photo. Make sure the page has loaded it. |
+
+```css
+geo-tagger {
+  --gt-accent: #2563eb;
+  --gt-accent-ink: #fff;
+  --gt-stamp-panel: rgba(255, 255, 255, 0.8);
+  --gt-stamp-ink: #111;
+}
+geo-tagger::part(shutter) { border-color: #2563eb; }
+```
+
+For deeper changes, these CSS parts are exposed: `top-bar`, `gps`, `viewport`, `intro`, `panel`, `status`, `timer-dial`, `details`, `shutter`, `start-button` and `download-button`. The element loads no web fonts; it uses Archivo when the page provides it and falls back to Helvetica or Arial.
+
+### React and Vue
+
+Both wrappers ship with the package and need a bundler (Vite, Next.js, Nuxt and so on). Every attribute is a camelCase prop, and events are callbacks.
+
+```jsx
+import { GeoTagger } from 'geo-tagger/react';
+
+<GeoTagger
+  offline
+  timer={3}
+  stampFields="title,address,coords,time,map"
+  caption={[{ text: 'Block C', style: 'title' }]}
+  style={{ height: '100vh' }}
+  onStamped={(r) => upload(r.blob, r.fileName)}
+/>
+```
+
+```vue
+<script setup>
+import { GeoTagger } from 'geo-tagger/vue';
+</script>
+
+<template>
+  <GeoTagger offline :timer="3" clock="24" style="height: 100vh" @stamped="(r) => upload(r.blob, r.fileName)" />
+</template>
+```
+
+React 17 or later and Vue 3 are optional peer dependencies: install whichever you use. TypeScript types are included for the element, the API and both wrappers. The [playground](https://vayuputra2401.github.io/geo-tagger-app/playground.html) writes these snippets for whatever settings you pick.
 
 ### Build your own interface
 
@@ -108,6 +174,10 @@ A key used in a web page is visible to anyone who opens the page, so never commi
 
 OpenStreetMap's public servers are run by volunteers and have usage policies for [tiles](https://operations.osmfoundation.org/policies/tiles/) and for [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), at most one address lookup a second. For a busy site, point `tileUrl` at your own or a commercial tile service and pass your own resolver.
 
+## Releasing (maintainers)
+
+Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one: update the version in `package.json` and the changelog, merge to `main`, then create a GitHub release with a tag like `v1.0.0` that matches the version. The **Publish to npm** workflow runs the tests and publishes with provenance. It needs a repository secret named `NPM_TOKEN` holding an npm automation token.
+
 ## Run it locally
 
 ```sh
@@ -121,7 +191,7 @@ There is nothing to install and no build step. Browsers allow the camera and loc
 
 ## Project layout
 
-`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `src/` is the package: `element.js` (the camera element), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js` and `time.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback. `test/` has the unit tests, and `examples/` the demos.
+`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js` and `time.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback. `test/` has the unit tests, and `examples/` the demos.
 
 ## Contributing
 

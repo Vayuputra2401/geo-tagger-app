@@ -29,7 +29,24 @@ export interface CaptionLine { text: string; style?: 'title' | 'body' }
 
 export interface Branding { show?: boolean; label?: string; footer?: string; color?: string }
 
-export interface TimeOptions { hour12?: boolean; dateOrder?: 'dmy' | 'mdy' | 'ymd' }
+export interface TimeOptions { hour12?: boolean; dateOrder?: 'dmy' | 'mdy' | 'ymd'; locale?: string }
+
+/** Parts of the stamp that can be switched on or off. */
+export type StampField = 'caption' | 'title' | 'address' | 'coords' | 'accuracy' | 'time' | 'note' | 'map' | 'branding';
+
+export interface StampStyle {
+  /** Background of the text panel, any CSS colour. */
+  panel?: string;
+  /** Main text colour. */
+  ink?: string;
+  /** Colour of caption lines and the divider. */
+  muted?: string;
+  /** Size of the stamp relative to the default, 0.5 to 2. */
+  scale?: number;
+  position?: 'bottom' | 'top';
+}
+
+export type ImageFormat = 'jpeg' | 'webp' | 'png';
 
 export interface Resolver {
   name: string;
@@ -53,6 +70,13 @@ export interface GeoTaggerOptions {
   branding?: Branding;
   font?: string;
   time?: TimeOptions;
+  /** Language for addresses and the weekday, such as 'hi' or 'fr'. */
+  language?: string;
+  fields?: StampField[] | null;
+  stampStyle?: StampStyle;
+  format?: ImageFormat;
+  /** false: write no EXIF tags. Only JPEG carries EXIF. */
+  exif?: boolean;
   goodAccuracy?: number;
   sharpenMs?: number;
   quality?: number;
@@ -68,6 +92,8 @@ export interface StampResult {
   place: Place;
   map: HTMLCanvasElement | null;
   mapNote: string;
+  /** MIME type of blob, such as 'image/jpeg'. */
+  type: string;
   canvas: HTMLCanvasElement;
   bitmap: CanvasImageSource & { width: number; height: number };
   file?: File;
@@ -141,7 +167,7 @@ declare global {
 
 export function lookupAddress(lat: number, lon: number, opts?: { acc?: number; resolvers?: Resolver[]; places?: SavedPlace[]; offline?: boolean }): Promise<Place>;
 export function osmResolver(opts?: { endpoint?: string; language?: string }): Resolver;
-export function googleResolver(opts: { key: string }): Resolver;
+export function googleResolver(opts: { key: string; language?: string }): Resolver;
 export function indiaPostResolver(opts?: { baseUrl?: string }): Resolver;
 export function matchPlace(places: SavedPlace[], lat: number, lon: number, acc?: number): { p: SavedPlace; d: number } | null;
 export function distanceMetres(lat1: number, lon1: number, lat2: number, lon2: number): number;
@@ -159,10 +185,14 @@ export function drawMapImage(g: CanvasRenderingContext2D, x: number, y: number, 
 export function drawOfflineMap(g: CanvasRenderingContext2D, x: number, y: number, s: number, near?: Place['near'], font?: string): void;
 
 export const DEFAULT_BRANDING: Required<Branding>;
+export const DEFAULT_STAMP_STYLE: Required<StampStyle>;
+export const STAMP_FIELDS: StampField[];
 export function renderStamp(bitmap: CanvasImageSource & { width: number; height: number }, facts: Facts, place: Place | null, map: HTMLCanvasElement | null,
-  opts?: { caption?: CaptionLine[]; note?: string; branding?: Branding; font?: string; time?: TimeOptions; flags?: boolean }): HTMLCanvasElement;
+  opts?: { caption?: CaptionLine[]; note?: string; branding?: Branding; font?: string; time?: TimeOptions; flags?: boolean; fields?: StampField[]; style?: StampStyle }): HTMLCanvasElement;
+export function encodeImage(cv: HTMLCanvasElement, facts: Facts, place: Place | null,
+  opts?: { format?: ImageFormat; quality?: number; exif?: boolean; software?: string; fileSuffix?: string }): Promise<{ blob: Blob; fileName: string; type: string }>;
 export function encodeJpeg(cv: HTMLCanvasElement, facts: Facts, place: Place | null,
-  opts?: { quality?: number; software?: string; fileSuffix?: string }): Promise<{ blob: Blob; fileName: string }>;
+  opts?: { quality?: number; exif?: boolean; software?: string; fileSuffix?: string }): Promise<{ blob: Blob; fileName: string; type: string }>;
 
 export function readExif(buf: ArrayBuffer | Uint8Array): unknown | null;
 export function photoFacts(exif: unknown): Partial<Facts> & { make?: string; model?: string; orientation?: number };
@@ -174,4 +204,41 @@ export function parseWhen(s: string): { y: number; mo: number; d: number; h: num
 export function formatWhen(when: string, offset?: string, opts?: TimeOptions): string;
 export function exifStamp(d: Date): string;
 export function deviceOffset(t: { y: number; mo: number; d: number; h: number; mi: number }): string;
-export function fileNameFor(when: string, suffix?: string): string;
+export function fileNameFor(when: string, suffix?: string, ext?: string): string;
+
+/** Attributes of <geo-tagger>, as camelCase props for the React and Vue wrappers. */
+export interface GeoTaggerAttributes {
+  googleMapsKey?: string;
+  mapType?: 'hybrid' | 'satellite' | 'roadmap' | 'terrain';
+  offline?: boolean;
+  /** Self-timer in whole seconds, 0 to 60. */
+  timer?: number;
+  facing?: 'environment' | 'user';
+  noUpload?: boolean;
+  noShare?: boolean;
+  settingsButton?: boolean;
+  noBranding?: boolean;
+  brandingLabel?: string;
+  brandingFooter?: string;
+  fileSuffix?: string;
+  lang?: string;
+  /** Comma-separated StampField names, such as "title,coords,time,map". */
+  stampFields?: string;
+  stampPosition?: 'bottom' | 'top';
+  stampScale?: number;
+  dateFormat?: 'dmy' | 'mdy' | 'ymd';
+  clock?: 12 | 24 | '12' | '24';
+  format?: ImageFormat;
+  /** JPEG or WebP quality, 0.1 to 1. */
+  quality?: number;
+  noExif?: boolean;
+}
+
+/** Object-valued properties shared by the element and the wrappers. */
+export interface GeoTaggerProperties {
+  caption?: CaptionLine[];
+  places?: SavedPlace[];
+  note?: string;
+  branding?: Branding | null;
+  options?: GeoTaggerOptions;
+}

@@ -95,3 +95,32 @@ test('indiaPostResolver builds file URLs from its base', () => {
   const r = indiaPostResolver({ baseUrl: 'https://example.com/geo' });
   assert.equal(r.offline, true);
 });
+
+test('weekday follows the locale, English by default', () => {
+  assert.equal(formatWhen('2026:12:21 15:04:05', '+05:30', { locale: 'en' }), 'Monday, 21/12/2026 3:04 PM GMT +05:30');
+  assert.match(formatWhen('2026:12:21 15:04:05', '+05:30', { locale: 'fr', hour12: false }), /^lundi, 21\/12\/2026 15:04 GMT \+05:30$/);
+  assert.match(formatWhen('2026:12:21 15:04:05', '+05:30', { locale: 'not a locale' }), /^Monday/);
+});
+
+test('file names follow the image format', () => {
+  assert.equal(fileNameFor('2026:12:21 15:04:05', 'geotag', 'webp'), '20261221_150405_geotag.webp');
+  assert.equal(fileNameFor('', 'x', 'png'), 'x.png');
+});
+
+test('OpenStreetMap lookups ask for the chosen language', async () => {
+  const { osmResolver } = await import('../src/index.js');
+  const seen = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async url => { seen.push(String(url)); return { ok: true, json: async () => ({ address: { road: 'MG Road', city: 'Bengaluru', state: 'Karnataka', country: 'India' } }) }; };
+  try {
+    const r = await osmResolver({ language: 'hi' }).resolve(12.97, 77.59);
+    assert.match(seen[0], /accept-language=hi/);
+    assert.equal(r.line, 'MG Road, Bengaluru, Karnataka, India');
+  } finally { globalThis.fetch = orig; }
+});
+
+test('stamp field names are exported', async () => {
+  const { STAMP_FIELDS, DEFAULT_STAMP_STYLE } = await import('../src/index.js');
+  assert.deepEqual(STAMP_FIELDS, ['caption', 'title', 'address', 'coords', 'accuracy', 'time', 'note', 'map', 'branding']);
+  assert.equal(DEFAULT_STAMP_STYLE.position, 'bottom');
+});

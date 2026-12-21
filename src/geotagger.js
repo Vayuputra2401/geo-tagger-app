@@ -4,7 +4,7 @@
 import { LocationWatcher } from './geolocation.js';
 import { lookupAddress, osmResolver, googleResolver, indiaPostResolver } from './address.js';
 import { loadMap } from './map.js';
-import { renderStamp, encodeJpeg } from './stamp.js';
+import { renderStamp, encodeImage } from './stamp.js';
 import { readExif, photoFacts, gpsFromFix } from './exif.js';
 import { exifStamp, deviceOffset, parseWhen } from './time.js';
 
@@ -26,7 +26,12 @@ const DEFAULTS = {
   note: '',
   branding: undefined,    // { show, label, footer, color }
   font: undefined,
-  time: undefined,        // formatWhen options: { hour12, dateOrder }
+  time: undefined,        // formatWhen options: { hour12, dateOrder, locale }
+  language: 'en',         // language for addresses (and the weekday on the stamp)
+  fields: null,           // which stamp parts to draw, see STAMP_FIELDS; null = all
+  stampStyle: undefined,  // { panel, ink, muted, scale, position: 'bottom' | 'top' }
+  format: 'jpeg',         // 'jpeg', 'webp' or 'png'; only JPEG carries EXIF
+  exif: true,             // false: write no EXIF tags into the JPEG
   goodAccuracy: 30,       // metres; wait for a fix at least this sharp...
   sharpenMs: 12000,       // ...for up to this long
   quality: 0.92,
@@ -48,8 +53,8 @@ export class GeoTagger extends EventTarget {
     const o = this.options;
     if (o.resolvers) return o.resolvers;
     const list = [];
-    if (o.googleMapsKey) list.push(googleResolver({ key: o.googleMapsKey }));
-    list.push(osmResolver());
+    if (o.googleMapsKey) list.push(googleResolver({ key: o.googleMapsKey, language: o.language }));
+    list.push(osmResolver({ language: o.language || 'en' }));
     if (o.indiaPost) list.push(indiaPostResolver(o.indiaPostBaseUrl ? { baseUrl: o.indiaPostBaseUrl } : undefined));
     return list;
   }
@@ -84,10 +89,13 @@ export class GeoTagger extends EventTarget {
       const fam = o.font || 'Inter, system-ui, sans-serif';
       try { await Promise.all(['400', '500', '700'].map(w => document.fonts.load(`${w} 20px ${fam}`))); } catch (e) { /* use fallback font */ }
     }
+    const time = { ...(o.time || {}) };
+    if (!time.locale && o.language) time.locale = o.language;
     const cv = renderStamp(result.bitmap, result.facts, result.place, result.map,
-      { caption: o.caption, note: o.note, branding: o.branding, font: o.font, time: o.time });
-    const { blob, fileName } = await encodeJpeg(cv, result.facts, result.place, { quality: o.quality, software: o.software, fileSuffix: o.fileSuffix });
-    Object.assign(result, { blob, fileName, canvas: cv, mapNote: (result.map && result.map.note) || '' });
+      { caption: o.caption, note: o.note, branding: o.branding, font: o.font, time, fields: o.fields, style: o.stampStyle });
+    const { blob, fileName, type } = await encodeImage(cv, result.facts, result.place,
+      { format: o.format, quality: o.quality, exif: o.exif, software: o.software, fileSuffix: o.fileSuffix });
+    Object.assign(result, { blob, fileName, type, canvas: cv, mapNote: (result.map && result.map.note) || '' });
     this.dispatchEvent(new CustomEvent('stamped', { detail: result }));
     return result;
   }

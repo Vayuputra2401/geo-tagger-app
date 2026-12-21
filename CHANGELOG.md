@@ -2,6 +2,11 @@
 
 All notable changes to this project are written down here. Versions follow [semantic versioning](https://semver.org/): a patch release fixes bugs, a minor release adds features without breaking anything, and a major release may change the API.
 
+## Unreleased
+
+### Fixed
+- A self-timer longer than about 10 seconds could finish with no location when the phone was held still. The camera now asks for a new fix as the countdown starts, and if the phone sends none it uses the last watched fix when it is under a minute old.
+
 ## 1.0.0 (2026-12-21)
 
 The first release as a package, published on npm as `terrastamp`. The camera element keeps the tag name `<geo-tagger>`.

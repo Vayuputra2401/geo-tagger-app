@@ -411,6 +411,7 @@ export class GeoTaggerElement extends HTMLElement {
     this.$('flip').disabled = true; this.$('timer').disabled = true;
     this.$('shoot').classList.add('counting'); this.$('shoot').setAttribute('aria-label', 'Cancel timer');
     this.$('count').textContent = left; this.$('count').hidden = false; this._beep(false);
+    this.location.refresh(); // so a new fix can arrive before the countdown ends
     this.countdown = setInterval(() => {
       left -= 1;
       if (left > 0) { this.$('count').textContent = left; this._beep(false); return; }

@@ -16,24 +16,40 @@ Photos never leave the device unless you share or upload them. To print an addre
 
 ## Use it on your own site
 
-The quickest way is the ready-made camera element. It needs no build step and has no dependencies.
+### How the package works
+
+Geo Tagger is plain JavaScript files with no dependencies and no build step, so a web page can load it straight from this GitHub repository through the free jsDelivr CDN. Two lines give your page the whole camera: one loads the code, the other places the camera.
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/geo-tagger/src/element.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js"></script>
 
-<geo-tagger style="height: 100dvh"></geo-tagger>
+<geo-tagger style="height: 100vh"></geo-tagger>
+```
 
+That is all a visitor needs to open the camera, take a geo-stamped photo and save or share it. If your page wants the photos too, for example to upload them to your server, listen for the `geotag-stamped` event. Each one hands you the finished JPEG and what was printed on it.
+
+```html
 <script type="module">
   const cam = document.querySelector('geo-tagger');
   cam.caption = [{ text: 'Block C, foundation pour', style: 'title' }, { text: 'Inspector: A. Rao' }];
   cam.addEventListener('geotag-stamped', (e) => {
-    const { blob, fileName, facts, place } = e.detail;
-    // upload blob to your server, or let people tap Download / Share
+    const { blob, fileName, facts, place } = e.detail; // the JPEG, its name, lat/lon/time, the address
+    const body = new FormData();
+    body.append('photo', blob, fileName);
+    fetch('/api/photos', { method: 'POST', body }); // your own endpoint
   });
 </script>
 ```
 
-Until the npm package is published, load it straight from GitHub instead: `https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/element.js`. With a bundler, `npm install geo-tagger` and then `import 'geo-tagger/element'`.
+If you'd rather draw your own buttons, skip the element and use the JavaScript API: `import { GeoTagger, Camera } from 'https://cdn.jsdelivr.net/gh/Vayuputra2401/geo-tagger-app@main/src/index.js'`, start a `Camera` on your own `<video>`, and call `await tagger.stampFrame(await camera.grab())` to get the same result. See [Build your own interface](#build-your-own-interface) below and `examples/` for working pages.
+
+A few things to know today:
+
+The package is not on npm yet, so `npm install geo-tagger` doesn't work. Use the jsDelivr lines above until it is published; after that, `https://cdn.jsdelivr.net/npm/geo-tagger/src/element.js` or `npm install geo-tagger` with `import 'geo-tagger/element'` will work too.
+
+jsDelivr caches `@main` for up to a day, so a page may not see the newest changes at once. For a site that shouldn't change under you, replace `@main` with a release tag or a commit hash.
+
+The page needs HTTPS (or `localhost` while developing), because browsers only allow the camera and location on secure pages.
 
 ### Element attributes
 

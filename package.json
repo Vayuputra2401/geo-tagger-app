@@ -1,0 +1,60 @@
+{
+  "name": "geo-tagger",
+  "version": "1.0.0",
+  "description": "Stamp photos with the device's live GPS position, address, map and time. A drop-in <geo-tagger> camera element and a small ES module API, no dependencies, no build step.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./element": {
+      "types": "./src/element.d.ts",
+      "default": "./src/element.js"
+    },
+    "./element.js": "./src/element.js",
+    "./geo/*": "./geo/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "geo",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": [
+    "./src/element.js"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "geotag",
+    "gps",
+    "camera",
+    "exif",
+    "photo",
+    "stamp",
+    "web-component",
+    "geolocation",
+    "map",
+    "timestamp"
+  ],
+  "homepage": "https://vayuputra2401.github.io/geo-tagger-app/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vayuputra2401/geo-tagger-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Vayuputra2401/geo-tagger-app/issues"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Geo Tagger",
+  "short_name": "Geo Tagger",
+  "description": "Camera that stamps photos with your live GPS position, address, map and time.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

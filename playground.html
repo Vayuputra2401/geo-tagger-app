@@ -85,8 +85,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <label>Size <input type="range" name="stampScale" min="0.6" max="1.6" step="0.1" value="1"></label>
         <label>Date<select name="dateFormat"><option value="">Day/month/year</option><option value="mdy">Month/day/year</option><option value="ymd">Year-month-day</option></select></label>
         <label>Clock<select name="clock"><option value="">12-hour</option><option value="24">24-hour</option></select></label>
+        <label>Coordinates<select name="coordFormat"><option value="">Decimal</option><option value="dms">Degrees, minutes, seconds</option><option value="plus">Plus Code</option><option value="decimal,plus">Decimal and Plus Code</option></select></label>
         <label>Language<select name="lang"><option value="">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="ta">Tamil</option><option value="fr">French</option><option value="es">Spanish</option><option value="de">German</option><option value="ja">Japanese</option></select></label>
         <label>Caption line<input type="text" name="caption" value="" placeholder="Site or company name"></label>
+      </fieldset>
+      <fieldset class="grid">
+        <legend>Geofence</legend>
+        <label>Fence name<input type="text" name="fenceName" placeholder="Leave empty for no fence"></label>
+        <label>Radius (metres)<input type="number" name="fenceRadius" min="1" value="100"></label>
+        <label>Latitude<input type="number" name="fenceLat" min="-90" max="90" step="any" value="12.9716"></label>
+        <label>Longitude<input type="number" name="fenceLon" min="-180" max="180" step="any" value="77.5946"></label>
+        <label>Photos outside<select name="fenceMode"><option value="">Allow and record</option><option value="require">Refuse</option></select></label>
+        <label>Worst GPS accuracy (metres)<input type="number" name="maxAccuracy" min="0" placeholder="No limit"></label>
       </fieldset>
       <fieldset class="grid">
         <legend>Branding</legend>
@@ -107,6 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
         <label>Format<select name="format"><option value="">JPEG</option><option value="webp">WebP</option><option value="png">PNG</option></select></label>
         <label>Quality <input type="range" name="quality" min="0.5" max="1" step="0.02" value="0.92"></label>
         <label class="chk"><input type="checkbox" name="noExif"> No EXIF tags</label>
+        <label class="chk"><input type="checkbox" name="hash"> SHA-256 hash</label>
         <label class="chk"><input type="checkbox" name="offline"> Offline mode</label>
         <label>Timer (seconds)<input type="number" name="timer" min="0" max="60" value="0"></label>
         <label>Camera<select name="facing"><option value="">Back</option><option value="user">Front</option></select></label>
@@ -119,21 +130,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <script type="module">
 import './src/element.js';
 import { renderStamp, STAMP_FIELDS } from './src/stamp.js';
+import { checkFences, normalizeFences } from './src/geofence.js';
 
 const $ = id => document.getElementById(id);
 const form = $('form'), cam = $('cam');
-const LABELS = { caption: 'Caption', title: 'Place name', address: 'Address', coords: 'Coordinates', accuracy: 'Accuracy', time: 'Date and time', note: 'Note', map: 'Map', branding: 'Branding' };
+const LABELS = { caption: 'Caption', title: 'Place name', address: 'Address', coords: 'Coordinates', accuracy: 'Accuracy', fence: 'Fence', time: 'Date and time', note: 'Note', map: 'Map', branding: 'Branding' };
 STAMP_FIELDS.forEach(f => {
   const l = document.createElement('label'); l.className = 'chk';
   const i = document.createElement('input'); i.type = 'checkbox'; i.name = 'field'; i.value = f; i.checked = true;
   l.append(i, ' ' + LABELS[f]); $('fields').appendChild(l);
 });
 
+// The fence from the form, or null while it is empty or half typed.
+function fenceFrom(v) {
+  if (!v('fenceName') || !v('fenceLat') || !v('fenceLon')) return null;
+  const f = { name: v('fenceName'), lat: +v('fenceLat'), lon: +v('fenceLon'), radius: +v('fenceRadius') };
+  try { normalizeFences([f]); return f; } catch (e) { return null; }
+}
+
 const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 
 function state() {
   const f = new FormData(form), v = k => (f.get(k) || '').toString().trim();
-  const fields = f.getAll('field');
+  const fields = f.getAll('field'), fence = fenceFrom(v);
   return {
     attrs: {
       'stamp-fields': fields.length === STAMP_FIELDS.length ? '' : fields.join(','),
@@ -141,17 +160,18 @@ function state() {
       'date-format': v('dateFormat'), clock: v('clock'), lang: v('lang'),
       'branding-label': v('brandingLabel'), 'branding-footer': v('brandingFooter'),
       format: v('format'), quality: v('quality') === '0.92' ? '' : v('quality'),
-      timer: v('timer') === '0' ? '' : v('timer'), facing: v('facing')
+      timer: v('timer') === '0' ? '' : v('timer'), facing: v('facing'),
+      'coord-format': v('coordFormat'), 'fence-mode': fence ? v('fenceMode') : '', 'max-accuracy': +v('maxAccuracy') > 0 ? v('maxAccuracy') : ''
     },
-    bools: { 'no-branding': !!f.get('noBranding'), 'no-exif': !!f.get('noExif'), offline: !!f.get('offline') },
-    caption: v('caption'),
+    bools: { 'no-branding': !!f.get('noBranding'), 'no-exif': !!f.get('noExif'), offline: !!f.get('offline'), hash: !!f.get('hash') },
+    caption: v('caption'), fence,
     css: {
       '--gt-stamp-panel': v('stampPanel') === '#000000' && v('stampOpacity') === '0.55' ? '' : hexA(v('stampPanel'), v('stampOpacity')),
       '--gt-stamp-ink': v('stampInk') === '#ffffff' ? '' : v('stampInk'),
       '--gt-stamp-badge': v('stampBadge') === '#16a34a' ? '' : v('stampBadge'),
       '--gt-accent': v('accent') === '#ff6a1a' ? '' : v('accent')
     },
-    raw: { fields, scale: +v('stampScale'), position: v('stampPosition') || 'bottom', panel: hexA(v('stampPanel'), v('stampOpacity')),
+    raw: { coordFormat: v('coordFormat').split(',').filter(Boolean), fields, scale: +v('stampScale'), position: v('stampPosition') || 'bottom', panel: hexA(v('stampPanel'), v('stampOpacity')),
       ink: v('stampInk'), badge: v('stampBadge'), dateOrder: v('dateFormat') || 'dmy', hour12: v('clock') !== '24', locale: v('lang') || 'en',
       noBranding: !!f.get('noBranding'), label: v('brandingLabel'), footer: v('brandingFooter') }
   };
@@ -171,7 +191,9 @@ function drawPreview(s) {
   const r = s.raw;
   const branding = { show: !r.noBranding };
   if (r.label) branding.label = r.label; if (r.footer) branding.footer = r.footer; if (r.badge) branding.color = r.badge;
-  const cv = renderStamp(bg, sample, place, null, {
+  const facts = { ...sample, fence: checkFences(s.fence ? [s.fence] : [], sample.lat, sample.lon, sample.acc) };
+  const cv = renderStamp(bg, facts, place, null, {
+    coordFormat: r.coordFormat.length ? r.coordFormat : 'decimal',
     caption: s.caption ? [{ text: s.caption, style: 'title' }] : [], branding, font: 'Inter, system-ui, sans-serif',
     time: { dateOrder: r.dateOrder, hour12: r.hour12, locale: r.locale }, fields: r.fields,
     style: { panel: r.panel, ink: r.ink, scale: r.scale, position: r.position }
@@ -185,6 +207,7 @@ function apply(s) {
   for (const [k, v] of Object.entries(s.bools)) cam.toggleAttribute(k, v);
   for (const [k, v] of Object.entries(s.css)) { if (v) cam.style.setProperty(k, v); else cam.style.removeProperty(k); }
   cam.caption = s.caption ? [{ text: s.caption, style: 'title' }] : [];
+  cam.fences = s.fence ? [s.fence] : [];
 }
 
 // ---- code ----
@@ -196,23 +219,25 @@ function code(s) {
   const css = Object.entries(s.css).filter(([, v]) => v);
   const lit = t => "'" + t.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
   const cap = s.caption ? `[{ text: ${lit(s.caption)}, style: 'title' }]` : '';
+  const fences = s.fence ? `[{ name: ${lit(s.fence.name)}, lat: ${s.fence.lat}, lon: ${s.fence.lon}, radius: ${s.fence.radius} }]` : '';
   if (kind === 'html') {
     const a = [...attrs.map(([k, v]) => `${k}="${v.replace(/"/g, '&quot;')}"`), ...bools].map(x => '\n  ' + x).join('');
     const style = ['height: 100vh', ...css.map(([k, v]) => `${k}: ${v}`)].join('; ');
     return `<script type="module" src="https://cdn.jsdelivr.net/npm/terrastamp@1/src/element.js"><\/script>\n\n` +
       `<geo-tagger${a}\n  style="${style}"></geo-tagger>\n\n<script type="module">\n  const cam = document.querySelector('geo-tagger');\n` +
       (cap ? `  cam.caption = ${cap};\n` : '') +
+      (fences ? `  cam.fences = ${fences};\n` : '') +
       `  cam.addEventListener('geotag-stamped', (e) => {\n    const { blob, fileName, facts, place } = e.detail;\n    // upload blob, or let people tap Save\n  });\n<\/script>`;
   }
-  const num = new Set(['timer', 'stamp-scale', 'quality']);
+  const num = new Set(['timer', 'stamp-scale', 'quality', 'max-accuracy']);
   const style = css.length ? `{ height: '100vh', ${css.map(([k, v]) => `'${k}': '${v}'`).join(', ')} }` : `{ height: '100vh' }`;
   if (kind === 'react') {
     const props = [...attrs.map(([k, v]) => num.has(k) ? `${camel(k)}={${v}}` : `${camel(k)}="${v}"`), ...bools.map(camel),
-      ...(cap ? [`caption={${cap}}`] : []), `style={${style}}`, `onStamped={(r) => upload(r.blob, r.fileName)}`];
+      ...(cap ? [`caption={${cap}}`] : []), ...(fences ? [`fences={${fences}}`] : []), `style={${style}}`, `onStamped={(r) => upload(r.blob, r.fileName)}`];
     return `import { GeoTagger } from 'terrastamp/react';\n\nexport function Camera() {\n  return (\n    <GeoTagger\n${props.map(p => '      ' + p).join('\n')}\n    />\n  );\n}`;
   }
   const props = [...attrs.map(([k, v]) => num.has(k) ? `:${k}="${v}"` : `${k}="${v}"`), ...bools,
-    ...(cap ? [`:caption="${cap.replace(/"/g, '&quot;')}"`] : []), `:style="${style.replace(/"/g, '&quot;')}"`, `@stamped="(r) => upload(r.blob, r.fileName)"`];
+    ...(cap ? [`:caption="${cap.replace(/"/g, '&quot;')}"`] : []), ...(fences ? [`:fences="${fences.replace(/"/g, '&quot;')}"`] : []), `:style="${style.replace(/"/g, '&quot;')}"`, `@stamped="(r) => upload(r.blob, r.fileName)"`];
   return `<script setup>\nimport { GeoTagger } from 'terrastamp/vue';\n<\/script>\n\n<template>\n  <GeoTagger\n${props.map(p => '    ' + p).join('\n')}\n  />\n</template>`;
 }
 

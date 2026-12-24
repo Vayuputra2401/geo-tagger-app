@@ -121,6 +121,6 @@ test('OpenStreetMap lookups ask for the chosen language', async () => {
 
 test('stamp field names are exported', async () => {
   const { STAMP_FIELDS, DEFAULT_STAMP_STYLE } = await import('../src/index.js');
-  assert.deepEqual(STAMP_FIELDS, ['caption', 'title', 'address', 'coords', 'accuracy', 'time', 'note', 'map', 'branding']);
+  assert.deepEqual(STAMP_FIELDS, ['caption', 'title', 'address', 'coords', 'accuracy', 'fence', 'time', 'note', 'map', 'branding']);
   assert.equal(DEFAULT_STAMP_STYLE.position, 'bottom');
 });

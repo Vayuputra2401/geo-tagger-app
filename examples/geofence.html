@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geofence, track and export example</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px} geo-tagger{height:70vh} button{font:inherit;padding:10px 16px;margin:8px 8px 8px 0} #log{padding-left:20px}</style>
+</head>
+<body>
+<h1>Photos only on site</h1>
+<p>Press <b>Fence off this spot</b> to draw a 50 m circle around where you are now. The camera then refuses photos taken outside it. Your route is recorded while this page is open, and you can export it with the photos.</p>
+<button id="here">Fence off this spot</button>
+<geo-tagger fence-mode="require" fence-dwell="60" max-accuracy="100" coord-format="decimal,plus" hash no-upload></geo-tagger>
+<p id="track">No route yet.</p>
+<div><button data-as="geojson">GeoJSON</button><button data-as="csv">CSV</button><button data-as="gpx">GPX</button><button data-as="kml">KML</button></div>
+<ul id="log"></ul>
+<script type="module">
+  import '../src/element.js';
+  import { TrackRecorder, toGeoJSON, toCSV, toGPX, toKML, formatDistance } from '../src/index.js';
+  const $ = id => document.getElementById(id);
+  const cam = document.querySelector('geo-tagger');
+  const photos = [];
+  const log = text => { const li = document.createElement('li'); li.textContent = `${new Date().toLocaleTimeString()} ${text}`; $('log').prepend(li); };
+
+  $('here').onclick = async () => {
+    try {
+      const { coords } = await cam.location.capture();
+      cam.fences = [{ id: 'site', name: 'this site', lat: coords.latitude, lon: coords.longitude, radius: 50 }];
+      log('Fence set');
+    } catch (e) { log('No location: ' + e.message); }
+  };
+  cam.addEventListener('geotag-fence', e => log(`${e.detail.type}: ${e.detail.fence.name}`));
+  cam.addEventListener('geotag-stamped', e => { photos.push(e.detail); log(`Photo ${e.detail.fileName}, SHA-256 ${e.detail.sha256.slice(0, 12)}…`); });
+  cam.addEventListener('geotag-error', e => log(e.detail.error.message));
+
+  const track = new TrackRecorder(cam.location);
+  track.addEventListener('point', () => { $('track').textContent = `Route: ${formatDistance(track.distance)}, average ${(track.averageSpeed * 3.6).toFixed(1)} km/h`; });
+  track.start();
+
+  const make = {
+    geojson: () => JSON.stringify(toGeoJSON(photos, { track: track.points }), null, 2),
+    csv: () => toCSV(photos),
+    gpx: () => toGPX(photos, { track: track.points }),
+    kml: () => toKML(photos, { track: track.points })
+  };
+  document.querySelectorAll('[data-as]').forEach(b => b.onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([make[b.dataset.as]()])); a.download = 'photos.' + b.dataset.as; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
+</script>
+</body>
+</html>

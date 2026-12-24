@@ -5,15 +5,19 @@
 //
 // Attributes: google-maps-key, map-type, offline, timer (seconds, 0 to 60), facing (environment|user),
 // no-upload, no-share, settings-button, no-branding, branding-label, branding-footer, file-suffix,
-// lang, stamp-fields, stamp-position, stamp-scale, date-format, clock, format, quality, no-exif.
+// lang, stamp-fields, stamp-position, stamp-scale, date-format, clock, format, quality, no-exif,
+// fence-mode (record|require), fence-dwell (seconds), max-accuracy (metres), coord-format, hash.
 // CSS variables: --gt-accent, --gt-accent-ink, --gt-bg, --gt-chrome, --gt-ink, --gt-soft, --gt-line,
 // --gt-ok, --gt-warn, --gt-bad, --gt-font, --gt-radius, and for the stamp drawn on the photo:
 // --gt-stamp-panel, --gt-stamp-ink, --gt-stamp-muted, --gt-stamp-badge, --gt-stamp-font.
-// Properties: caption, places, note, branding, options (any GeoTagger option).
-// Events: geotag-stamped, geotag-download, geotag-error, geotag-settings, geotag-timerchange.
+// Properties: caption, places, fences, note, branding, options (any GeoTagger option).
+// Events: geotag-stamped, geotag-download, geotag-error, geotag-settings, geotag-timerchange,
+// geotag-fence.
 // Methods: start(), stop(), capture(), stampFile(file), retake(), download(), share(), restamp().
 
-import { GeoTagger, NoLocationError } from './geotagger.js';
+import { GeoTagger, NoLocationError, OutsideFenceError, LowAccuracyError } from './geotagger.js';
+import { GeofenceMonitor, normalizeFences, checkFences, describeFence } from './geofence.js';
+import { formatCoords } from './coords.js';
 import { Camera } from './camera.js';
 import { formatWhen } from './time.js';
 
@@ -66,11 +70,13 @@ video.mirror{transform:scaleX(-1)}
 .readout[hidden]{display:flex!important;visibility:hidden}
 .readout b{font-weight:500;color:var(--gt-ink)}
 .readout .t{margin-left:auto}
+.fence{padding:0 0 8px;font-size:14px;font-weight:500;color:var(--gt-soft);overflow-wrap:anywhere}
+.fence.ok{color:var(--gt-ok)}.fence.warn{color:var(--gt-warn)}.fence.bad{color:var(--gt-bad)}
 .status{color:var(--gt-ink)}
 .status.bad{color:var(--gt-bad)}
 .introbar{padding:6px 0 4px}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0 4px}
-.controls .l{justify-self:start}.controls .r{justify-self:end}
+.controls .l{justify-self:start}.controls .shutter{grid-column:2}.controls .r{grid-column:3;justify-self:end}
 .side{width:50px;height:50px;display:grid;place-items:center;border-radius:50%;background:#262420;color:var(--gt-ink);cursor:pointer}
 .side:active{background:#302d29}
 .shutter{width:72px;height:72px;border-radius:50%;border:3px solid var(--gt-ink);padding:4px}
@@ -134,6 +140,7 @@ const TEMPLATE = `
     <div class="readout" id="live" aria-hidden="true" hidden></div>
     <div class="status" id="toast" part="status" role="alert" hidden></div>
   </div>
+  <div class="fence" id="fence" part="fence" role="status" hidden></div>
   <div class="dial" id="dial" part="timer-dial" hidden>
     <div class="dialhead"><span>Self-timer</span><output id="dialVal">Off</output><button id="dialDone">Done</button></div>
     <div class="dialwrap"><div class="needle"></div>
@@ -159,11 +166,16 @@ const TEMPLATE = `
 const BOOL = v => v !== null && v !== 'false';
 const MAX_TIMER = 60, TICK = 14;
 
-export class GeoTaggerElement extends HTMLElement {
+// On a server (Next.js, Nuxt) there is no HTMLElement. Importing must still work there; the camera
+// itself starts in the browser.
+const Base = globalThis.HTMLElement || class {};
+
+export class GeoTaggerElement extends Base {
   static get observedAttributes() {
     return ['google-maps-key', 'map-type', 'offline', 'timer', 'facing', 'no-upload', 'no-share', 'settings-button',
       'no-branding', 'branding-label', 'branding-footer', 'file-suffix', 'lang', 'stamp-fields', 'stamp-position',
-      'stamp-scale', 'date-format', 'clock', 'format', 'quality', 'no-exif'];
+      'stamp-scale', 'date-format', 'clock', 'format', 'quality', 'no-exif',
+      'fence-mode', 'fence-dwell', 'max-accuracy', 'coord-format', 'hash'];
   }
 
   constructor() {
@@ -172,10 +184,11 @@ export class GeoTaggerElement extends HTMLElement {
     this.root.innerHTML = TEMPLATE;
     this.$ = id => this.root.getElementById(id);
     this.tagger = new GeoTagger();
+    this.monitor = new GeofenceMonitor(this.tagger.location);
     this.camera = new Camera(this.$('video'));
     this.result = null;
     this.countdown = null;
-    this._caption = []; this._places = []; this._note = ''; this._branding = null; this._options = {};
+    this._caption = []; this._places = []; this._fences = []; this._note = ''; this._branding = null; this._options = {};
     this.timerSecs = 0;
     this._bind();
   }
@@ -185,6 +198,8 @@ export class GeoTaggerElement extends HTMLElement {
   set caption(v) { this._caption = Array.isArray(v) ? v : []; this._sync(); }
   get places() { return this._places; }
   set places(v) { this._places = Array.isArray(v) ? v : []; this._sync(); }
+  get fences() { return this._fences; }
+  set fences(v) { this._fences = normalizeFences(v); this._sync(); }
   get note() { return this._note; }
   set note(v) { this._note = v || ''; this._sync(); }
   get branding() { return this._branding; }
@@ -213,6 +228,7 @@ export class GeoTaggerElement extends HTMLElement {
     const style = { ...css.style };
     if (a('stamp-position') === 'top') style.position = 'top';
     if (a('stamp-scale')) style.scale = parseFloat(a('stamp-scale'));
+    const coords = (a('coord-format') || '').split(/[\s,]+/).filter(Boolean);
     const q = parseFloat(a('quality'));
     this.tagger.configure({
       language: a('lang') || 'en',
@@ -223,6 +239,11 @@ export class GeoTaggerElement extends HTMLElement {
       format: a('format') || 'jpeg',
       quality: isFinite(q) ? q : 0.92,
       exif: !this.hasAttribute('no-exif'),
+      coordFormat: coords.length ? coords : 'decimal',
+      fences: this._fences,
+      fenceMode: a('fence-mode') === 'require' ? 'require' : 'record',
+      maxAccuracy: parseFloat(a('max-accuracy')) || 0,
+      hash: BOOL(a('hash')),
       googleMapsKey: a('google-maps-key') || '',
       mapType: a('map-type') || 'hybrid',
       offline: BOOL(a('offline')),
@@ -231,6 +252,9 @@ export class GeoTaggerElement extends HTMLElement {
       branding: Object.keys(branding).length ? branding : undefined,
       ...this._options
     });
+    this.monitor.dwellMs = (parseFloat(a('fence-dwell')) || 0) * 1000;
+    this.monitor.setFences(this.tagger.options.fences);
+    this._showFence();
     this.$('pickWrap').hidden = this.hasAttribute('no-upload');
     this.$('settings').hidden = !this.hasAttribute('settings-button');
   }
@@ -253,12 +277,12 @@ export class GeoTaggerElement extends HTMLElement {
     this.camera.facing = this.getAttribute('facing') === 'user' ? 'user' : 'environment';
     this._tick = setInterval(() => this._showGps(), 1000);
     if (navigator.permissions) {
-      navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') this.location.start(); }).catch(() => {});
+      navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && this.isConnected) this._locate(); }).catch(() => {});
     }
   }
 
   disconnectedCallback() {
-    clearInterval(this._tick); this._cancelCountdown(); this.camera.stop(); this.location.stop();
+    clearInterval(this._tick); this._cancelCountdown(); this.camera.stop(); this.monitor.stop(); this.location.stop();
     document.removeEventListener('visibilitychange', this._onVis);
   }
 
@@ -282,6 +306,7 @@ export class GeoTaggerElement extends HTMLElement {
     this.location.addEventListener('fix', () => { this._showGps(); this._updateShutter(); });
     this.location.addEventListener('error', () => this._showGps());
     this.tagger.addEventListener('progress', e => this._busy(e.detail.step === 'location' ? 'Getting a sharp GPS fix…' : 'Finding the place…'));
+    ['enter', 'exit', 'dwell'].forEach(t => this.monitor.addEventListener(t, e => this._emit('geotag-fence', e.detail)));
     this._onVis = () => {
       if (document.hidden) { this._cancelCountdown(); if (this.camera.active) { this.camera.stop(); this._resume = true; } }
       else if (this._resume && !this.result) { this._resume = false; this.start(); }
@@ -306,6 +331,7 @@ export class GeoTaggerElement extends HTMLElement {
   }
 
   _showGps() {
+    this._showFence();
     const L = this.location, dot = this.$('dot'), txt = this.$('gpsText'), live = this.$('live');
     if (!L.supported) { dot.className = 'dot'; txt.textContent = 'No location in this browser'; return; }
     if (L.error && L.error.code === 1) { dot.className = 'dot'; txt.textContent = 'Location blocked'; live.hidden = true; return; }
@@ -319,6 +345,18 @@ export class GeoTaggerElement extends HTMLElement {
     live.replaceChildren(part(`${Math.abs(c.latitude).toFixed(5)}° ${ns}`), part(`${Math.abs(c.longitude).toFixed(5)}° ${ew}`),
       part(`${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`, 't'));
     live.hidden = !this.camera.active || !!this.result;
+  }
+
+  _showFence() {
+    const el = this.$('fence'), p = this.location.last, o = this.tagger.options;
+    const show = o.fences && o.fences.length && p && this.camera.active && !this.result;
+    el.hidden = !show;
+    if (!show) return;
+    const k = checkFences(o.fences, p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    const allowed = k.inside || k.distance <= o.fenceTolerance;
+    const text = describeFence(k) + (o.fenceMode === 'require' && !allowed ? '. Move inside to take a photo.' : '');
+    el.className = 'fence ' + (allowed ? 'ok' : o.fenceMode === 'require' ? 'bad' : 'warn');
+    if (el.textContent !== text) el.textContent = text; // unchanged text isn't read out again
   }
 
   _updateShutter() { if (!this.countdown) this.$('shoot').disabled = !(this.camera.active && this.location.last); }
@@ -426,11 +464,14 @@ export class GeoTaggerElement extends HTMLElement {
     this.$('flip').disabled = false;
   }
 
+  // Watch the location, and the fences with it.
+  _locate() { this.location.start(); this.monitor.start(); }
+
   // ---- public API ----
 
   /** Open the camera and start watching the location. */
   async start() {
-    this.location.start();
+    this._locate();
     try { await this.camera.start(); }
     catch (e) {
       this._toast('The camera didn\'t open. Allow camera access for this site, then try again. (' + (e && e.name || e) + ')', true, 0);
@@ -446,7 +487,7 @@ export class GeoTaggerElement extends HTMLElement {
   }
 
   /** Stop the camera and location watch. */
-  stop() { this._cancelCountdown(); this.camera.stop(); this.location.stop(); }
+  stop() { this._cancelCountdown(); this.camera.stop(); this.monitor.stop(); this.location.stop(); this._showFence(); }
 
   /** Take a photo now (ignores the timer). Resolves with the result, or null on failure. */
   async capture() {
@@ -462,7 +503,8 @@ export class GeoTaggerElement extends HTMLElement {
       return result;
     } catch (e) {
       this._busy('');
-      this._toast(e && e.code ? 'No GPS fix yet, so the photo wasn\'t stamped. Try again in a moment.' : 'Something went wrong taking the photo. (' + (e && e.message || e) + ')', true);
+      const refused = e instanceof OutsideFenceError || e instanceof LowAccuracyError;
+      this._toast(refused ? e.message + ' The photo wasn\'t stamped.' : e && e.code ? 'No GPS fix yet, so the photo wasn\'t stamped. Try again in a moment.' : 'Something went wrong taking the photo. (' + (e && e.message || e) + ')', true);
       this._emit('geotag-error', { error: e, stage: 'capture' });
       return null;
     } finally { this._updateShutter(); }
@@ -480,6 +522,7 @@ export class GeoTaggerElement extends HTMLElement {
       this._busy('');
       this._toast(e instanceof NoLocationError
         ? 'This photo has no location saved in it, so it can\'t be stamped. Turn on location tags in your camera app, or take the photo here.'
+        : e instanceof OutsideFenceError || e instanceof LowAccuracyError ? e.message + ' The photo wasn\'t stamped.'
         : 'This photo couldn\'t be read. Use a JPEG straight from the camera. (' + (e && e.message || e) + ')', true, 7000);
       this._emit('geotag-error', { error: e, stage: 'file' });
       return null;
@@ -497,7 +540,7 @@ export class GeoTaggerElement extends HTMLElement {
 
   _show(result, quiet) {
     this._busy('');
-    this.result = result;
+    this.result = result; this._showFence();
     const img = this.$('shot');
     if (this._url) URL.revokeObjectURL(this._url);
     this._url = URL.createObjectURL(result.blob);
@@ -511,9 +554,12 @@ export class GeoTaggerElement extends HTMLElement {
     [['Place', pl.desc && pl.desc.line ? pl.desc.line : 'No address found, so only coordinates are shown'],
       ['Address from', pl.source || (this.tagger.options.offline ? 'Nothing (offline mode)' : 'Nothing')],
       ['Coordinates', `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}`],
+      ...[].concat(this.tagger.options.coordFormat || []).filter(k => k === 'dms' || k === 'plus').map(k => ['', formatCoords(f.lat, f.lon, k)]),
       ['Taken', formatWhen(f.when, f.offset, this.tagger.options.time)],
       ['Accuracy', f.acc ? '±' + Math.round(f.acc) + ' m' : 'Not reported'],
-      ['Source', f.source]].forEach(([k, v]) => {
+      ...(f.fence ? [['Fence', describeFence(f.fence)]] : []),
+      ['Source', f.source],
+      ...(result.sha256 ? [['SHA-256', result.sha256]] : [])].forEach(([k, v]) => {
       const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b);
     });
     if (!quiet) {
@@ -552,4 +598,4 @@ export class GeoTaggerElement extends HTMLElement {
   }
 }
 
-if (!customElements.get('geo-tagger')) customElements.define('geo-tagger', GeoTaggerElement);
+if (globalThis.customElements && !customElements.get('geo-tagger')) customElements.define('geo-tagger', GeoTaggerElement);

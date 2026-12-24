@@ -1,5 +1,5 @@
 import type { ForwardRefExoticComponent, RefAttributes, CSSProperties } from 'react';
-import type { GeoTaggerAttributes, GeoTaggerProperties, GeoTaggerElement, StampResult } from './index.js';
+import type { GeoTaggerAttributes, GeoTaggerProperties, GeoTaggerElement, StampResult, FenceEvent } from './index.js';
 
 export interface GeoTaggerProps extends GeoTaggerAttributes, GeoTaggerProperties {
   className?: string;
@@ -10,6 +10,7 @@ export interface GeoTaggerProps extends GeoTaggerAttributes, GeoTaggerProperties
   onDownload?: (result: StampResult, event: CustomEvent<StampResult>) => void;
   onError?: (detail: { error: unknown; stage: 'camera' | 'capture' | 'file' }, event: CustomEvent) => void;
   onSettings?: (detail: undefined, event: CustomEvent) => void;
+  onFence?: (detail: FenceEvent, event: CustomEvent<FenceEvent>) => void;
   onTimerChange?: (detail: { seconds: number }, event: CustomEvent) => void;
 }
 

@@ -2,6 +2,8 @@
 // writes the EXIF GPS and time tags into the saved JPEG.
 
 import { roundRect, drawMapImage, drawOfflineMap } from './map.js';
+import { formatCoords } from './coords.js';
+import { describeFence } from './geofence.js';
 import { formatWhen, fileNameFor } from './time.js';
 import { buildExif, insertExif } from './exif.js';
 
@@ -38,17 +40,18 @@ function badge(g, right, bottom, U, label, color, font) {
   g.fillText(label, cx + r + 10 * U, cy + U);
 }
 
-export const STAMP_FIELDS = ['caption', 'title', 'address', 'coords', 'accuracy', 'time', 'note', 'map', 'branding'];
+export const STAMP_FIELDS = ['caption', 'title', 'address', 'coords', 'accuracy', 'fence', 'time', 'note', 'map', 'branding'];
 export const DEFAULT_STAMP_STYLE = { panel: 'rgba(0,0,0,.55)', ink: '#ffffff', muted: '#d6dde8', scale: 1, position: 'bottom' };
 
 /**
  * Draw the stamp onto a copy of the photo. Returns a canvas.
  * bitmap: ImageBitmap/canvas/image of the photo.
- * facts: { lat, lon, acc, when, offset }; place: result of lookupAddress(); map: result of loadMap() or null.
+ * facts: { lat, lon, acc, when, offset, fence }; place: result of lookupAddress(); map: result of loadMap() or null.
  * opts.caption: [{ text, style: 'title' | 'body' }] drawn above the address (for example a company name).
  * opts.note: an extra line under the time. opts.branding: { show, label, footer, color }.
  * opts.font: CSS font family. opts.time: options for formatWhen. opts.flags: draw the flag for India (default true).
  * opts.fields: which parts to draw, any of STAMP_FIELDS (default all).
+ * opts.coordFormat: 'decimal' (default), 'dms' or 'plus', or a list to print several.
  * opts.style: { panel, ink, muted, scale, position: 'bottom' | 'top' } colours, size and placement of the stamp.
  */
 export function renderStamp(bitmap, facts, place, map, opts = {}) {
@@ -77,7 +80,16 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
   if (on.has('title')) lines.push({ f: F(500, 40), t: title, c: st.ink, flag: opts.flags !== false && /India$/.test(title) });
   if (on.has('address') && place && place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: st.ink, wrap: true, max: 3 });
   const acc = on.has('accuracy') && facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
-  if (on.has('coords')) lines.push({ f: F(400, 27), t: nb(`Lat ${facts.lat.toFixed(6)}°`) + ' ' + nb(`Long ${facts.lon.toFixed(6)}°`) + acc, c: st.ink, wrap: true });
+  if (on.has('coords')) {
+    const formats = [].concat(opts.coordFormat || 'decimal');
+    formats.forEach((k, i) => {
+      const t = formatCoords(facts.lat, facts.lon, k);
+      // Break lines between the two halves of a position, never inside one.
+      const text = k === 'plus' ? nb(t) : k === 'dms' ? t : nb(t).replace('\u00a0Long', ' Long');
+      lines.push({ f: F(400, 27), t: text + (i ? '' : acc), c: st.ink, wrap: true });
+    });
+  }
+  if (on.has('fence') && facts.fence) lines.push({ f: F(400, 27), t: describeFence(facts.fence), c: st.ink, wrap: true });
   if (on.has('time')) lines.push({ f: F(400, 27), t: formatWhen(facts.when, facts.offset, opts.time), c: st.ink, wrap: true });
   if (on.has('note') && opts.note && String(opts.note).trim()) lines.push({ f: F(400, 27), t: String(opts.note).trim(), c: st.ink, wrap: true });
   if (brand.show && brand.footer) lines.push({ f: F(400, 27), t: brand.footer, c: st.ink });

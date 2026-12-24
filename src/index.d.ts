@@ -12,6 +12,8 @@ export interface Facts {
   offset: string;
   /** Where the position and time came from. */
   source?: string;
+  /** Set when fences are configured. */
+  fence?: FenceCheck;
   raw?: unknown;
 }
 
@@ -25,6 +27,37 @@ export interface Place {
 
 export interface SavedPlace { name: string; addr: string; lat: number; lon: number; [k: string]: unknown }
 
+export interface LatLon { lat: number; lon: number }
+/** A circle; radius is in metres. */
+export interface CircleFence extends LatLon { id?: string | number; name?: string; radius: number; polygon?: undefined }
+export interface PolygonFence { id?: string | number; name?: string; polygon: LatLon[]; holes?: LatLon[][] }
+export type Fence = CircleFence | PolygonFence;
+/** A checked fence, with its id and name filled in. */
+export type NormalizedFence = Fence & { id: string; name: string };
+
+export interface FenceCheck {
+  inside: boolean;
+  /** The fence the position is deepest inside, or the nearest one. */
+  id: string;
+  name: string;
+  /** Metres to that fence's edge. */
+  distance: number;
+  /** false when the edge is closer than the GPS accuracy. */
+  certain: boolean;
+  /** Every fence the position is inside. */
+  insideIds: string[];
+}
+
+export interface FenceEvent {
+  type: 'enter' | 'exit' | 'dwell';
+  fence: NormalizedFence;
+  /** Metres to the fence's edge. */
+  distance: number;
+  position: GeolocationPosition;
+}
+
+export type CoordFormat = 'decimal' | 'dms' | 'plus';
+
 export interface CaptionLine { text: string; style?: 'title' | 'body' }
 
 export interface Branding { show?: boolean; label?: string; footer?: string; color?: string }
@@ -32,7 +65,7 @@ export interface Branding { show?: boolean; label?: string; footer?: string; col
 export interface TimeOptions { hour12?: boolean; dateOrder?: 'dmy' | 'mdy' | 'ymd'; locale?: string }
 
 /** Parts of the stamp that can be switched on or off. */
-export type StampField = 'caption' | 'title' | 'address' | 'coords' | 'accuracy' | 'time' | 'note' | 'map' | 'branding';
+export type StampField = 'caption' | 'title' | 'address' | 'coords' | 'accuracy' | 'fence' | 'time' | 'note' | 'map' | 'branding';
 
 export interface StampStyle {
   /** Background of the text panel, any CSS colour. */
@@ -77,6 +110,16 @@ export interface GeoTaggerOptions {
   format?: ImageFormat;
   /** false: write no EXIF tags. Only JPEG carries EXIF. */
   exif?: boolean;
+  coordFormat?: CoordFormat | CoordFormat[];
+  fences?: Fence[];
+  /** 'require' refuses photos outside every fence. */
+  fenceMode?: 'record' | 'require';
+  /** Metres outside the edge that 'require' still accepts. */
+  fenceTolerance?: number;
+  /** Refuse photos with GPS vaguer than this many metres; 0 = no limit. */
+  maxAccuracy?: number;
+  /** Add the file's SHA-256 to the result. */
+  hash?: boolean;
   goodAccuracy?: number;
   sharpenMs?: number;
   quality?: number;
@@ -97,9 +140,13 @@ export interface StampResult {
   canvas: HTMLCanvasElement;
   bitmap: CanvasImageSource & { width: number; height: number };
   file?: File;
+  /** SHA-256 of blob as hex, when the hash option is on. */
+  sha256?: string;
 }
 
 export class NoLocationError extends Error {}
+export class OutsideFenceError extends Error { constructor(fence: FenceCheck | null); fence: FenceCheck | null }
+export class LowAccuracyError extends Error { constructor(accuracy: number, limit: number); accuracy: number; limit: number }
 
 export class LocationWatcher extends EventTarget {
   constructor(opts?: { geolocation?: Geolocation });
@@ -143,6 +190,9 @@ export interface GeoTaggerElement extends HTMLElement {
   note: string;
   branding: Branding | null;
   options: GeoTaggerOptions;
+  /** Set fences here; reading gives them back with ids and names filled in. */
+  fences: Fence[];
+  readonly monitor: GeofenceMonitor;
   readonly location: LocationWatcher;
   result: StampResult | null;
   start(): Promise<boolean>;
@@ -162,6 +212,7 @@ declare global {
     'geotag-download': CustomEvent<StampResult>;
     'geotag-error': CustomEvent<{ error: unknown; stage: 'camera' | 'capture' | 'file' }>;
     'geotag-settings': CustomEvent<undefined>;
+    'geotag-fence': CustomEvent<FenceEvent>;
     'geotag-timerchange': CustomEvent<{ seconds: number }>;
   }
 }
@@ -189,7 +240,7 @@ export const DEFAULT_BRANDING: Required<Branding>;
 export const DEFAULT_STAMP_STYLE: Required<StampStyle>;
 export const STAMP_FIELDS: StampField[];
 export function renderStamp(bitmap: CanvasImageSource & { width: number; height: number }, facts: Facts, place: Place | null, map: HTMLCanvasElement | null,
-  opts?: { caption?: CaptionLine[]; note?: string; branding?: Branding; font?: string; time?: TimeOptions; flags?: boolean; fields?: StampField[]; style?: StampStyle }): HTMLCanvasElement;
+  opts?: { caption?: CaptionLine[]; note?: string; branding?: Branding; font?: string; time?: TimeOptions; flags?: boolean; fields?: StampField[]; style?: StampStyle; coordFormat?: CoordFormat | CoordFormat[] }): HTMLCanvasElement;
 export function encodeImage(cv: HTMLCanvasElement, facts: Facts, place: Place | null,
   opts?: { format?: ImageFormat; quality?: number; exif?: boolean; software?: string; fileSuffix?: string }): Promise<{ blob: Blob; fileName: string; type: string }>;
 export function encodeJpeg(cv: HTMLCanvasElement, facts: Facts, place: Place | null,
@@ -206,6 +257,76 @@ export function formatWhen(when: string, offset?: string, opts?: TimeOptions): s
 export function exifStamp(d: Date): string;
 export function deviceOffset(t: { y: number; mo: number; d: number; h: number; mi: number }): string;
 export function fileNameFor(when: string, suffix?: string, ext?: string): string;
+
+export function normalizeFences(fences: Fence[] | null | undefined): NormalizedFence[];
+export function fencesFromGeoJSON(geojson: unknown): NormalizedFence[];
+export function fenceDistance(fence: Fence, lat: number, lon: number): number;
+export function checkFences(fences: Fence[] | null | undefined, lat: number, lon: number, accuracy?: number): FenceCheck | null;
+export function describeFence(check: FenceCheck | null): string;
+
+/** Fires "enter", "exit" and "dwell" with a FenceEvent as detail, while the page is open. */
+export class GeofenceMonitor extends EventTarget {
+  constructor(location: LocationWatcher, options?: { fences?: Fence[]; dwellMs?: number; maxAccuracy?: number; confirmFixes?: number });
+  readonly fences: NormalizedFence[];
+  readonly inside: NormalizedFence[];
+  dwellMs: number;
+  maxAccuracy: number;
+  confirmFixes: number;
+  readonly running: boolean;
+  setFences(fences: Fence[]): void;
+  start(): void;
+  stop(): void;
+}
+
+export interface TrackPoint extends LatLon {
+  alt: number | null;
+  acc: number;
+  /** Milliseconds since 1970. */
+  time: number;
+  /** Metres a second. */
+  speed: number | null;
+  heading: number | null;
+  segment: number;
+}
+
+/** Fires "point" with a TrackPoint as detail. */
+export class TrackRecorder extends EventTarget {
+  constructor(location: LocationWatcher, options?: { minDistance?: number; maxAccuracy?: number; maxSpeed?: number });
+  points: TrackPoint[];
+  readonly segments: TrackPoint[][];
+  readonly recording: boolean;
+  /** Metres. */
+  distance: number;
+  /** Milliseconds, not counting pauses. */
+  duration: number;
+  /** Metres a second. */
+  readonly averageSpeed: number;
+  maxSpeed: number;
+  start(): void;
+  pause(): void;
+  clear(): void;
+}
+export function pathDistance(points: Array<LatLon & { segment?: number }>): number;
+
+export const COORD_FORMATS: CoordFormat[];
+export function formatCoords(lat: number, lon: number, format?: CoordFormat): string;
+export function formatDms(lat: number, lon: number): string;
+export function plusCode(lat: number, lon: number): string;
+export function mapLinks(lat: number, lon: number): { google: string; apple: string; osm: string; geo: string };
+export function formatDistance(metres: number): string;
+export function bearingDegrees(lat1: number, lon1: number, lat2: number, lon2: number): number;
+
+export interface ExportPhoto { facts: Facts; place?: Pick<Place, 'desc'> | null; fileName?: string; sha256?: string }
+export type ExportTrack = Array<LatLon & { alt?: number | null; time: number; segment?: number }>;
+export interface GeoJSONCollection {
+  type: 'FeatureCollection';
+  features: Array<{ type: 'Feature'; geometry: { type: 'Point'; coordinates: number[] } | { type: 'MultiLineString'; coordinates: number[][][] }; properties: Record<string, unknown> }>;
+}
+export function toGeoJSON(photos?: ExportPhoto[], options?: { track?: ExportTrack }): GeoJSONCollection;
+export function toCSV(photos?: ExportPhoto[]): string;
+export function toGPX(photos?: ExportPhoto[], options?: { track?: ExportTrack; name?: string }): string;
+export function toKML(photos?: ExportPhoto[], options?: { track?: ExportTrack; name?: string }): string;
+export function sha256Hex(data: Blob | ArrayBuffer): Promise<string>;
 
 /** Attributes of <geo-tagger>, as camelCase props for the React and Vue wrappers. */
 export interface GeoTaggerAttributes {
@@ -233,12 +354,21 @@ export interface GeoTaggerAttributes {
   /** JPEG or WebP quality, 0.1 to 1. */
   quality?: number;
   noExif?: boolean;
+  fenceMode?: 'record' | 'require';
+  /** Seconds inside a fence before the dwell event. */
+  fenceDwell?: number;
+  /** Metres. */
+  maxAccuracy?: number;
+  /** 'decimal', 'dms' or 'plus', or several separated by commas. */
+  coordFormat?: string;
+  hash?: boolean;
 }
 
 /** Object-valued properties shared by the element and the wrappers. */
 export interface GeoTaggerProperties {
   caption?: CaptionLine[];
   places?: SavedPlace[];
+  fences?: Fence[];
   note?: string;
   branding?: Branding | null;
   options?: GeoTaggerOptions;

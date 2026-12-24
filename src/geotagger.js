@@ -35,7 +35,7 @@ const DEFAULTS = {
   mapType: 'hybrid',      // Google only: hybrid, satellite, roadmap, terrain
   tileUrl: undefined,     // custom XYZ tile URL, e.g. your own tile server
   tileAttribution: undefined,
-  indiaPost: true,        // offline India Post fallback (fetches files from geo/)
+  indiaPost: true,        // offline India Post fallback (loads files from geo/)
   indiaPostBaseUrl: undefined,
   resolvers: null,        // replace the address resolvers entirely
   offline: false,         // true: never send the position to any map or address service

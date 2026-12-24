@@ -192,6 +192,8 @@ import { GeoTagger } from 'terrastamp/vue';
 
 React 17 or later and Vue 3 are optional peer dependencies: install whichever you use. TypeScript types are included for the element, the API and both wrappers. The [playground](https://vayuputra2401.github.io/geo-tagger-app/playground.html) writes these snippets for whatever settings you pick.
 
+In Next.js and Nuxt you can import the wrappers in pages rendered on the server; the camera appears once the page loads in the browser. In the Next.js App Router, put your event handlers in a component marked `'use client'`.
+
 ### Build your own interface
 
 Everything the element does is available as plain ES modules.
@@ -291,7 +293,7 @@ There is nothing to install and no build step. Browsers allow the camera and loc
 
 ## Project layout
 
-`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js`, `time.js`, `geofence.js`, `track.js` (route recording), `coords.js` (coordinate formats and links), `export.js` and `hash.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback. `test/` has the unit tests, and `examples/` the demos.
+`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js`, `time.js`, `geofence.js`, `track.js` (route recording), `coords.js` (coordinate formats and links), `export.js` and `hash.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback, as JSON and as `.js` copies that bundlers can follow (`npm run build:geo` rewrites the copies). `test/` has the unit tests, and `examples/` the demos.
 
 ## Contributing
 

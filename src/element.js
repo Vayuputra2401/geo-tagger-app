@@ -166,7 +166,11 @@ const TEMPLATE = `
 const BOOL = v => v !== null && v !== 'false';
 const MAX_TIMER = 60, TICK = 14;
 
-export class GeoTaggerElement extends HTMLElement {
+// On a server (Next.js, Nuxt) there is no HTMLElement. Importing must still work there; the camera
+// itself starts in the browser.
+const Base = globalThis.HTMLElement || class {};
+
+export class GeoTaggerElement extends Base {
   static get observedAttributes() {
     return ['google-maps-key', 'map-type', 'offline', 'timer', 'facing', 'no-upload', 'no-share', 'settings-button',
       'no-branding', 'branding-label', 'branding-footer', 'file-suffix', 'lang', 'stamp-fields', 'stamp-position',
@@ -594,4 +598,4 @@ export class GeoTaggerElement extends HTMLElement {
   }
 }
 
-if (!customElements.get('geo-tagger')) customElements.define('geo-tagger', GeoTaggerElement);
+if (globalThis.customElements && !customElements.get('geo-tagger')) customElements.define('geo-tagger', GeoTaggerElement);

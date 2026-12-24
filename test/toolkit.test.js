@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   normalizeFences, fencesFromGeoJSON, fenceDistance, checkFences, describeFence, GeofenceMonitor,
   formatDms, plusCode, formatCoords, mapLinks, formatDistance, bearingDegrees,
   TrackRecorder, pathDistance, toGeoJSON, toCSV, toGPX, toKML, sha256Hex,
-  GeoTagger, OutsideFenceError, LowAccuracyError
+  GeoTagger, indiaPostResolver, OutsideFenceError, LowAccuracyError
 } from '../src/index.js';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto; // Node 18
@@ -251,4 +252,25 @@ test('exports of nothing are still valid files', () => {
 
 test('SHA-256 of a blob', async () => {
   assert.equal(await sha256Hex(new Blob(['abc'])), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
+// ---- the installed package ----
+test('the camera can be imported on a server, as Next.js and Nuxt do', async () => {
+  assert.equal(typeof globalThis.HTMLElement, 'undefined');
+  assert.equal(typeof (await import('terrastamp/element')).GeoTaggerElement, 'function');
+});
+
+test('the bundled post office list loads without any network request', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => { throw new Error('fetch was called'); });
+  const r = await indiaPostResolver().resolve(12.97, 77.59);
+  assert.match(r.line, /^Near .+, India$/);
+});
+
+test('every geo module matches its JSON file, and every region can be loaded', async () => {
+  const dir = new URL('../geo/', import.meta.url), src = readFileSync(new URL('../src/address.js', import.meta.url), 'utf8');
+  for (const f of readdirSync(dir).filter(x => x.endsWith('.json'))) {
+    const js = f.replace(/json$/, 'js');
+    assert.equal(readFileSync(new URL(js, dir), 'utf8'), `export default ${readFileSync(new URL(f, dir), 'utf8').trim()};\n`, js);
+    assert.ok(src.includes(`import('../geo/${js}')`), js);
+  }
 });

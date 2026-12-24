@@ -113,17 +113,40 @@ export function describeNear(near) {
   return { title: `${city}, ${n.state}, India`, line: `Near ${n.name}, ${n.district}, ${n.state} ${n.pin}, India` };
 }
 
+// Written out in full so bundlers can see each file. A region is only downloaded when it is needed.
+const BUNDLED = {
+  index: () => import('../geo/index.js'),
+  r3: () => import('../geo/r3.js'),
+  r4: () => import('../geo/r4.js'),
+  r5: () => import('../geo/r5.js'),
+  r6: () => import('../geo/r6.js'),
+  r7: () => import('../geo/r7.js'),
+  r8: () => import('../geo/r8.js'),
+  r9: () => import('../geo/r9.js'),
+  r10: () => import('../geo/r10.js'),
+  r11: () => import('../geo/r11.js'),
+  r12: () => import('../geo/r12.js'),
+  r13: () => import('../geo/r13.js'),
+  r14: () => import('../geo/r14.js'),
+  r15: () => import('../geo/r15.js'),
+  r16: () => import('../geo/r16.js'),
+  r17: () => import('../geo/r17.js'),
+  r18: () => import('../geo/r18.js')
+};
+
 /**
  * Nearest India Post office, from the open government data bundled in this package's geo/ folder.
- * Works with no network beyond fetching those files. baseUrl defaults to the geo/ folder next to src/.
+ * The position never leaves the device; at most two region files are loaded from your own site.
+ * baseUrl: fetch the JSON files from here instead of using the bundled copies.
  */
-export function indiaPostResolver({ baseUrl = new URL('../geo/', import.meta.url).href } = {}) {
-  const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+export function indiaPostResolver({ baseUrl } = {}) {
+  const base = baseUrl && (baseUrl.endsWith('/') ? baseUrl : baseUrl + '/');
+  const load = base ? name => fetch(base + name + '.json').then(x => x.json()) : name => BUNDLED[name]().then(m => m.default);
   let index = null; const regions = {};
-  const getIndex = async () => (index ||= await (await fetch(base + 'index.json')).json());
+  const getIndex = async () => (index ||= await load('index'));
   const getCell = async k => {
     const r = k.split('_')[0];
-    regions[r] ||= fetch(base + 'r' + r + '.json').then(x => x.json());
+    regions[r] ||= load('r' + r);
     return (await regions[r])[k];
   };
   return {

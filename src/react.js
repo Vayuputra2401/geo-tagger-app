@@ -1,3 +1,4 @@
+'use client';
 // React wrapper for <geo-tagger>. Needs React 17 or later (peer dependency) and a bundler.
 //
 //   import { GeoTagger } from 'terrastamp/react';

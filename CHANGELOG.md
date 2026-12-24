@@ -21,6 +21,8 @@ Everything new is off until you turn it on. A page written for 1.0 works as befo
 - `STAMP_FIELDS` has a new entry, `fence`. It prints nothing unless fences are set.
 
 ### Fixed
+- Importing `terrastamp/element`, `terrastamp/react` or `terrastamp/vue` on a server (Next.js, Nuxt) no longer fails with "HTMLElement is not defined".
+- The offline India Post list now works in apps built with a bundler such as Vite. Before, its files weren't included and offline addresses were missing. Setting `indiaPostBaseUrl` is no longer needed for this.
 - The shutter button stays in the middle when `no-upload` hides the gallery button.
 - A self-timer longer than about 10 seconds could finish with no location when the phone was held still. The camera now asks for a new fix as the countdown starts, and if the phone sends none it uses the last watched fix when it is under a minute old.
 

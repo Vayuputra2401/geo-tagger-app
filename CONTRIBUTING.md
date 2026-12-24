@@ -19,7 +19,7 @@ Browsers allow the camera and location on `localhost`. To test on a phone you ne
 
 ## Where things live
 
-`src/exif.js` reads and writes EXIF, `src/time.js` formats times, `src/geolocation.js` watches the device position, `src/address.js` turns a position into an address, `src/map.js` fetches or draws the map, `src/stamp.js` draws the stamp and encodes the JPEG, `src/geofence.js` checks fences, `src/track.js` records routes, `src/coords.js` formats positions, `src/export.js` writes GeoJSON, CSV, GPX and KML, `src/geotagger.js` ties those together without any UI, and `src/element.js` is the `<geo-tagger>` camera. `index.html` is the app built on the element. Keep `exif.js`, `time.js`, `geofence.js`, `track.js`, `coords.js`, `export.js` and the lookup helpers in `address.js` free of DOM code so they stay testable in Node.
+`src/exif.js` reads and writes EXIF, `src/time.js` formats times, `src/geolocation.js` watches the device position, `src/address.js` turns a position into an address, `src/map.js` fetches or draws the map, `src/stamp.js` draws the stamp and encodes the JPEG, `src/geofence.js` checks fences, `src/track.js` records routes, `src/coords.js` formats positions, `src/export.js` writes GeoJSON, CSV, GPX and KML, `src/queue.js` stores photos until they are uploaded, `src/geotagger.js` ties those together without any UI, and `src/element.js` is the `<geo-tagger>` camera. `index.html` is the app built on the element. Keep `exif.js`, `time.js`, `geofence.js`, `track.js`, `coords.js`, `export.js` and the lookup helpers in `address.js` free of DOM code so they stay testable in Node.
 
 ## Pull requests
 

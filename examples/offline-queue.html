@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline upload queue example</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px} geo-tagger{height:70vh} button{font:inherit;padding:10px 16px;margin:8px 8px 8px 0} #log{padding-left:20px}</style>
+</head>
+<body>
+<h1>Photos that wait for a signal</h1>
+<p>Turn on airplane mode, take a photo, then turn it off again. The photo waits on this device and is sent when the connection returns. <b>This demo only pretends to upload:</b> nothing leaves your device, and "sent" photos are deleted from the queue.</p>
+<geo-tagger offline></geo-tagger>
+<p id="count" role="status"></p>
+<button id="now">Send now</button>
+<ul id="log"></ul>
+<script type="module">
+  import '../src/element.js';
+  import { UploadQueue } from '../src/index.js';
+  const $ = id => document.getElementById(id);
+  const log = text => { const li = document.createElement('li'); li.textContent = `${new Date().toLocaleTimeString()} ${text}`; $('log').prepend(li); };
+
+  // In your own page, replace the upload function with: url: '/api/photos'
+  const queue = new UploadQueue({
+    name: 'demo',
+    upload: async item => {
+      await new Promise(r => setTimeout(r, 800));
+      if (!navigator.onLine) throw new Error('No connection');
+      log(`Pretended to send ${item.fileName}, ${Math.round(item.blob.size / 1024)} KB`);
+    }
+  });
+  const show = ({ waiting, failed }) => { $('count').textContent = `${waiting} waiting to upload` + (failed ? `, ${failed} rejected` : ''); };
+  queue.addEventListener('change', e => show(e.detail));
+  document.querySelector('geo-tagger').addEventListener('geotag-stamped', async e => {
+    try { await queue.add(e.detail); log(`Stored ${e.detail.fileName}`); }
+    catch (err) { log('Could not store the photo, so tap Save to keep it: ' + err.message); }
+  });
+  $('now').onclick = () => queue.flush();
+  queue.counts().then(show);
+  queue.start();
+</script>
+</body>
+</html>

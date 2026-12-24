@@ -328,6 +328,55 @@ export function toGPX(photos?: ExportPhoto[], options?: { track?: ExportTrack; n
 export function toKML(photos?: ExportPhoto[], options?: { track?: ExportTrack; name?: string }): string;
 export function sha256Hex(data: Blob | ArrayBuffer): Promise<string>;
 
+/** A stored photo, without the image. Works as an ExportPhoto too. */
+export interface QueueItem<T = unknown> {
+  id: string;
+  fileName: string;
+  /** MIME type of the image. */
+  type: string;
+  /** Bytes. */
+  size: number;
+  facts: Facts;
+  place: Pick<Place, 'desc'>;
+  sha256: string;
+  /** What you passed to add(). */
+  data: T;
+  /** Milliseconds since 1970. */
+  addedAt: number;
+  /** 'failed' means the server refused it. */
+  status: 'waiting' | 'failed';
+  attempts: number;
+  /** Why the last attempt failed. */
+  error: string;
+}
+export interface QueueCounts { waiting: number; failed: number }
+export interface UploadQueueOptions<T = unknown> {
+  /** Where to POST each photo. Needed unless you pass upload. */
+  url?: string;
+  headers?: Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
+  /** Replaces the built-in POST. Throw to retry later; throw an error with permanent: true to reject. */
+  upload?: (item: QueueItem<T> & { blob: Blob }, options: { signal: AbortSignal }) => Promise<Response | void>;
+  /** Queues with different names don't share photos. */
+  name?: string;
+  timeoutMs?: number;
+  /** First wait after a failure; it doubles each time up to maxRetryMs. */
+  retryMs?: number;
+  maxRetryMs?: number;
+}
+/** Fires "change" (QueueCounts), "uploaded" ({ item, response }) and "rejected" ({ item, error }). */
+export class UploadQueue<T = unknown> extends EventTarget {
+  constructor(options: UploadQueueOptions<T>);
+  start(): void;
+  stop(): void;
+  add(result: { blob: Blob; facts: Facts; fileName?: string; place?: Pick<Place, 'desc'> | null; sha256?: string }, data?: T): Promise<QueueItem<T>>;
+  list(): Promise<QueueItem<T>[]>;
+  file(id: string): Promise<Blob | null>;
+  counts(): Promise<QueueCounts>;
+  remove(id: string): Promise<void>;
+  retry(id?: string): Promise<void>;
+  flush(): Promise<void>;
+}
+
 /** Attributes of <geo-tagger>, as camelCase props for the React and Vue wrappers. */
 export interface GeoTaggerAttributes {
   googleMapsKey?: string;

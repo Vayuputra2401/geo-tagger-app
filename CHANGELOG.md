@@ -2,7 +2,7 @@
 
 All notable changes to this project are written down here. Versions follow [semantic versioning](https://semver.org/): a patch release fixes bugs, a minor release adds features without breaking anything, and a major release may change the API.
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-24)
 
 Everything new is off until you turn it on. A page written for 1.0 works as before.
 
@@ -12,10 +12,11 @@ Everything new is off until you turn it on. A page written for 1.0 works as befo
 - `geotag-fence` event for entering, leaving and staying in a fence (`fence-dwell`), and `GeofenceMonitor` for use without the camera.
 - `TrackRecorder` records a route with distance, time and speed.
 - Exports for photos and routes: `toGeoJSON`, `toCSV`, `toGPX` and `toKML`.
+- `UploadQueue` keeps photos on the device until your server has them, and sends them when the connection returns.
 - `coord-format` prints decimal, degrees-minutes-seconds or Plus Code coordinates.
 - `hash` adds the file's SHA-256 to the result.
 - Helpers: `checkFences`, `fenceDistance`, `formatDms`, `plusCode`, `mapLinks`, `bearingDegrees`, `pathDistance`, `formatDistance` and `sha256Hex`.
-- `examples/geofence.html`, and fence, coordinate and hash settings in the playground.
+- `examples/geofence.html`, `examples/offline-queue.html`, and fence, coordinate and hash settings in the playground.
 
 ### Changed
 - `STAMP_FIELDS` has a new entry, `fence`. It prints nothing unless fences are set.

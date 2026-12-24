@@ -9,6 +9,7 @@ export { TrackRecorder, pathDistance } from './track.js';
 export { formatCoords, formatDms, plusCode, mapLinks, formatDistance, bearingDegrees, COORD_FORMATS } from './coords.js';
 export { toGeoJSON, toCSV, toGPX, toKML } from './export.js';
 export { sha256Hex } from './hash.js';
+export { UploadQueue } from './queue.js';
 export {
   lookupAddress, osmResolver, googleResolver, indiaPostResolver, matchPlace,
   inIndia, cellKeys, nearest, describeNear

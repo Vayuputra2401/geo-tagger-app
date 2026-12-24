@@ -1,6 +1,6 @@
 # Geo Tagger
 
-A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API. It also has geofences, so photos can be limited to a site, plus route recording and exports to GeoJSON, CSV, GPX and KML. The package is called **terrastamp** on npm.
+A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API. It also has geofences, so photos can be limited to a site, plus route recording, an upload queue for places with no signal, and exports to GeoJSON, CSV, GPX and KML. The package is called **terrastamp** on npm.
 
 **Try it on your phone:** https://vayuputra2401.github.io/geo-tagger-app/
 
@@ -14,7 +14,7 @@ The position and time come only from the device at the moment the photo is taken
 
 ## Privacy
 
-Photos never leave the device unless you share or upload them. To print an address and draw the map, the coordinates are sent to OpenStreetMap's Nominatim and tile servers, or to Google if you add your own key. Turn on offline mode (the `offline` attribute, or Offline mode in the app's settings) and nothing is sent anywhere: the stamp then uses the bundled India Post office list for an address inside India and draws a simple map. Settings, saved places and any Google key live in the browser's local storage on that device only.
+Photos never leave the device unless you share or upload them. To print an address and draw the map, the coordinates are sent to OpenStreetMap's Nominatim and tile servers, or to Google if you add your own key. Turn on offline mode (the `offline` attribute, or Offline mode in the app's settings) and nothing is sent anywhere: the stamp then uses the bundled India Post office list for an address inside India and draws a simple map. If a site uses the [upload queue](#upload-when-theres-no-signal), its photos wait in that browser's storage until they are sent. Settings, saved places and any Google key live in the browser's local storage on that device only.
 
 ## Use it on your own site
 
@@ -213,7 +213,45 @@ const result = await tagger.stampFrame(await camera.grab());
 
 `GeoTagger` options: `googleMapsKey`, `mapType`, `tileUrl` and `tileAttribution` (your own tile server), `indiaPost` and `indiaPostBaseUrl` (the offline India Post fallback), `resolvers` (replace address lookup entirely), `offline`, `places`, `caption`, `note`, `branding`, `font`, `time` (`{ hour12, dateOrder: 'dmy' | 'mdy' | 'ymd' }`), `goodAccuracy` and `sharpenMs` (how sharp a GPS fix to wait for, and for how long), `quality`, `fileSuffix`, `software`, `coordFormat`, `fences`, `fenceMode`, `fenceTolerance`, `maxAccuracy` and `hash`.
 
-The lower-level pieces are exported too: `LocationWatcher`, `lookupAddress` with `osmResolver`, `googleResolver` and `indiaPostResolver`, `loadMap`, `renderStamp`, `encodeJpeg`, and the EXIF helpers `readExif`, `photoFacts`, `buildExif`, `insertExif` and `gpsFromFix`. TypeScript types ship with the package. See `examples/` for an embedded page, a page with its own buttons, a geofenced camera with route and exports, and a stamp design preview.
+The lower-level pieces are exported too: `LocationWatcher`, `lookupAddress` with `osmResolver`, `googleResolver` and `indiaPostResolver`, `loadMap`, `renderStamp`, `encodeJpeg`, and the EXIF helpers `readExif`, `photoFacts`, `buildExif`, `insertExif` and `gpsFromFix`. TypeScript types ship with the package. See `examples/` for an embedded page, a page with its own buttons, a geofenced camera with route and exports, an offline upload queue, and a stamp design preview.
+
+### Upload when there's no signal
+
+`UploadQueue` stores each photo on the device first, then sends it to your server. With no connection the photo waits, survives a reload or a closed page, and goes out when the signal returns. It is deleted from the device only after your server answers with a success status.
+
+```js
+import { UploadQueue } from 'terrastamp';
+
+const queue = new UploadQueue({
+  url: '/api/photos',
+  headers: async () => ({ Authorization: `Bearer ${await getToken()}` }) // optional
+});
+queue.addEventListener('change', (e) => { badge.textContent = `${e.detail.waiting} waiting`; });
+queue.addEventListener('rejected', (e) => console.warn(e.detail.item.fileName, e.detail.error.message));
+queue.start();
+
+cam.addEventListener('geotag-stamped', async (e) => {
+  try { await queue.add(e.detail, { jobId: 42 }); } // the second argument is anything you want to send along
+  catch (err) { alert('This photo could not be stored. Tap Save to keep it.'); } // a full phone, for example
+});
+```
+
+Each photo is a `multipart/form-data` POST with three fields: `photo` (the file), `id`, and `details` (JSON with `facts`, `place`, `fileName`, `sha256`, and your own `data`). To send it another way, such as to S3 or Supabase, pass `upload: async (item, { signal }) => { ... }` instead of `url`. `item.blob` is the photo; throw an error to try again later. Pass `signal` on to `fetch` so an upload that hangs is cancelled after two minutes (`timeoutMs`).
+
+| What happens | What the queue does |
+| --- | --- |
+| No connection, a timeout, or status 401, 408, 425, 429 or 5xx | Keeps the photo waiting. Tries again after 5 seconds, then waits longer each time, up to 5 minutes, and at once when the connection returns. |
+| Any other error status, or an error with `permanent: true` | Fires `rejected`, sets the photo aside and carries on with the next one. `retry()` sends it again. |
+
+`list()`, `file(id)`, `counts()`, `remove(id)`, `retry()`, `flush()` and `stop()` are there for building your own screen. Items from `list()` also work with the exports below.
+
+Things to know:
+
+- **Your server may get the same photo twice**, if the connection drops after it saved the photo but before the answer arrived. Use `id` to ignore repeats, and to name stored files: two photos taken in the same second share a `fileName`.
+- **Sending needs the page open.** Photos stay stored while it is closed and go out the next time someone opens it.
+- **Browser storage isn't a backup.** Clearing site data deletes waiting photos, and Safari may do so after 7 days without a visit unless the site is on the home screen. Call `navigator.storage.persist()` to ask the browser to keep them.
+- **Opening the page with no signal needs a service worker** that caches your site. The queue stores photos, not the page.
+- **On shared devices**, give each signed-in user their own `name`, such as `name: 'user-17'`, so one person's photos aren't sent under another's login.
 
 ### Record a route
 
@@ -293,7 +331,7 @@ There is nothing to install and no build step. Browsers allow the camera and loc
 
 ## Project layout
 
-`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js`, `time.js`, `geofence.js`, `track.js` (route recording), `coords.js` (coordinate formats and links), `export.js` and `hash.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback, as JSON and as `.js` copies that bundlers can follow (`npm run build:geo` rewrites the copies). `test/` has the unit tests, and `examples/` the demos.
+`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js`, `time.js`, `geofence.js`, `track.js` (route recording), `coords.js` (coordinate formats and links), `export.js`, `hash.js` and `queue.js` (uploads). `geo/` holds the India Post office directory split into map cells for the offline fallback, as JSON and as `.js` copies that bundlers can follow (`npm run build:geo` rewrites the copies). `test/` has the unit tests, and `examples/` the demos.
 
 ## Contributing
 

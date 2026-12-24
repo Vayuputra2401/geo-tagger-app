@@ -4,7 +4,7 @@ Thanks for helping. This project is small on purpose: plain JavaScript modules, 
 
 ## The one rule
 
-Locations and times must come from the device at the moment of capture, or from the GPS already saved inside a photo file by the camera that took it. Changes that let someone type, paste, drag or otherwise choose the coordinates or time printed on a photo will be closed, however they are framed. Saved places only change the printed address, never the coordinates, time or EXIF tags, and must be recorded from a live fix.
+Locations and times must come from the device at the moment of capture, or from the GPS already saved inside a photo file by the camera that took it. Changes that let someone type, paste, drag or otherwise choose the coordinates or time printed on a photo will be closed, however they are framed. Saved places only change the printed address, never the coordinates, time or EXIF tags, and must be recorded from a live fix. Geofences may be typed or loaded from a file, because they are rules about where photos are allowed; they must never supply or change a photo's position.
 
 ## Getting started
 
@@ -19,7 +19,7 @@ Browsers allow the camera and location on `localhost`. To test on a phone you ne
 
 ## Where things live
 
-`src/exif.js` reads and writes EXIF, `src/time.js` formats times, `src/geolocation.js` watches the device position, `src/address.js` turns a position into an address, `src/map.js` fetches or draws the map, `src/stamp.js` draws the stamp and encodes the JPEG, `src/geotagger.js` ties those together without any UI, and `src/element.js` is the `<geo-tagger>` camera. `index.html` is the app built on the element. Keep `exif.js`, `time.js` and the lookup helpers in `address.js` free of DOM code so they stay testable in Node.
+`src/exif.js` reads and writes EXIF, `src/time.js` formats times, `src/geolocation.js` watches the device position, `src/address.js` turns a position into an address, `src/map.js` fetches or draws the map, `src/stamp.js` draws the stamp and encodes the JPEG, `src/geofence.js` checks fences, `src/track.js` records routes, `src/coords.js` formats positions, `src/export.js` writes GeoJSON, CSV, GPX and KML, `src/geotagger.js` ties those together without any UI, and `src/element.js` is the `<geo-tagger>` camera. `index.html` is the app built on the element. Keep `exif.js`, `time.js`, `geofence.js`, `track.js`, `coords.js`, `export.js` and the lookup helpers in `address.js` free of DOM code so they stay testable in Node.
 
 ## Pull requests
 

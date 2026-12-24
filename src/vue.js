@@ -11,10 +11,10 @@ import { defineComponent, h, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import './element.js';
 
 const ATTRS = ['googleMapsKey', 'mapType', 'timer', 'facing', 'brandingLabel', 'brandingFooter', 'fileSuffix', 'lang',
-  'stampFields', 'stampPosition', 'stampScale', 'dateFormat', 'clock', 'format', 'quality'];
-const BOOLS = ['offline', 'noUpload', 'noShare', 'settingsButton', 'noBranding', 'noExif'];
-const OBJS = ['caption', 'places', 'note', 'branding', 'options'];
-const EVENTS = { 'geotag-stamped': 'stamped', 'geotag-download': 'download', 'geotag-error': 'error', 'geotag-settings': 'settings', 'geotag-timerchange': 'timerchange' };
+  'stampFields', 'stampPosition', 'stampScale', 'dateFormat', 'clock', 'format', 'quality', 'fenceMode', 'fenceDwell', 'maxAccuracy', 'coordFormat'];
+const BOOLS = ['offline', 'noUpload', 'noShare', 'settingsButton', 'noBranding', 'noExif', 'hash'];
+const OBJS = ['caption', 'places', 'fences', 'note', 'branding', 'options'];
+const EVENTS = { 'geotag-stamped': 'stamped', 'geotag-download': 'download', 'geotag-error': 'error', 'geotag-settings': 'settings', 'geotag-timerchange': 'timerchange', 'geotag-fence': 'fence' };
 const kebab = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 
 export const GeoTagger = defineComponent({

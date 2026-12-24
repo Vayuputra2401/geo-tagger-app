@@ -5,17 +5,17 @@
 //              onStamped={r => upload(r.blob, r.fileName)} style={{ height: '100vh' }} />
 //
 // Any attribute of the element can be passed as a prop in camelCase (googleMapsKey, stampFields, ...).
-// Object props (caption, places, note, branding, options) are set as element properties.
+// Object props (caption, places, fences, note, branding, options) are set as element properties.
 
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import './element.js';
 
 const EVENTS = {
   onStamped: 'geotag-stamped', onDownload: 'geotag-download', onError: 'geotag-error',
-  onSettings: 'geotag-settings', onTimerChange: 'geotag-timerchange'
+  onSettings: 'geotag-settings', onTimerChange: 'geotag-timerchange', onFence: 'geotag-fence'
 };
-const PROPS = ['caption', 'places', 'note', 'branding', 'options'];
-const BOOLS = new Set(['offline', 'noUpload', 'noShare', 'settingsButton', 'noBranding', 'noExif']);
+const PROPS = ['caption', 'places', 'fences', 'note', 'branding', 'options'];
+const BOOLS = new Set(['offline', 'noUpload', 'noShare', 'settingsButton', 'noBranding', 'noExif', 'hash']);
 const kebab = s => s.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 
 export const GeoTagger = forwardRef(function GeoTagger(props, ref) {

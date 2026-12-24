@@ -1,6 +1,6 @@
 # Geo Tagger
 
-A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API. The package is called **terrastamp** on npm.
+A free, open-source GPS map camera that runs in the browser. Every photo is stamped with the phone's live position, the street address, a small map with a pin and the time it was taken, and the saved JPEG carries matching EXIF GPS and time tags. Use it as an app, drop it into your own site with one script tag, or build your own interface on top of its small JavaScript API. It also has geofences, so photos can be limited to a site, plus route recording and exports to GeoJSON, CSV, GPX and KML. The package is called **terrastamp** on npm.
 
 **Try it on your phone:** https://vayuputra2401.github.io/geo-tagger-app/
 
@@ -10,7 +10,7 @@ It needs HTTPS and permission for the camera and location. Add it to your home s
 
 ## Honest by design
 
-The position and time come only from the device at the moment the photo is taken, or from the GPS that a camera app saved inside a photo file. Neither the app nor the `<geo-tagger>` element has any way to type, paste or edit coordinates. That is the point of the project, so pull requests that add manual or spoofed locations to the app or the element won't be accepted.
+The position and time come only from the device at the moment the photo is taken, or from the GPS that a camera app saved inside a photo file. Neither the app nor the `<geo-tagger>` element has any way to type, paste or edit a photo's coordinates. A [geofence](#geofences) only says where photos are allowed; it never changes the position on them. That is the point of the project, so pull requests that add manual or spoofed locations to the app or the element won't be accepted.
 
 ## Privacy
 
@@ -68,7 +68,7 @@ The page needs HTTPS (or `localhost` while developing), because browsers only al
 | `no-branding` | Leave out the small badge and footer line. |
 | `branding-label`, `branding-footer` | Your own badge text and footer line. |
 | `file-suffix` | End of the saved file name, `geotag` by default (`20261221_150405_geotag.jpg`). |
-| `stamp-fields` | Which parts the stamp shows, comma-separated: `caption`, `title`, `address`, `coords`, `accuracy`, `time`, `note`, `map`, `branding`. All by default. |
+| `stamp-fields` | Which parts the stamp shows, comma-separated: `caption`, `title`, `address`, `coords`, `accuracy`, `fence`, `time`, `note`, `map`, `branding`. All by default. |
 | `stamp-position` | `bottom` (default) or `top`. |
 | `stamp-scale` | Size of the stamp, `0.5` to `2`; `1` by default. |
 | `date-format` | `dmy` (default, 21/12/2026), `mdy` (12/21/2026) or `ymd` (2026-12-21). |
@@ -77,12 +77,61 @@ The page needs HTTPS (or `localhost` while developing), because browsers only al
 | `format` | `jpeg` (default), `webp` or `png`. Only JPEG carries EXIF tags. |
 | `quality` | JPEG or WebP quality, `0.1` to `1`; `0.92` by default. |
 | `no-exif` | Write no EXIF tags (GPS, time) into the file. The stamp is still drawn. |
+| `coord-format` | How coordinates are printed: `decimal` (default), `dms` (degrees, minutes, seconds) or `plus` (Plus Code). Separate with commas to print several, such as `decimal,plus`. |
+| `fence-mode` | `record` (default) notes which fence a photo was in. `require` refuses photos taken outside every fence. |
+| `fence-dwell` | Seconds inside a fence before a `dwell` event. Off by default. |
+| `max-accuracy` | Refuse photos when GPS is vaguer than this many metres. No limit by default. |
+| `hash` | Add the file's SHA-256 to the result as `sha256`. |
 
-Set these as JavaScript properties: `caption` (lines printed above the address, each `{ text, style: 'title' | 'body' }`), `note` (a line under the time), `places` (saved places, see below), `branding` (`{ show, label, footer, color }`) and `options` (any `GeoTagger` option below).
+Set these as JavaScript properties: `caption` (lines printed above the address, each `{ text, style: 'title' | 'body' }`), `note` (a line under the time), `places` (saved places, see below), `fences` (see [Geofences](#geofences)), `branding` (`{ show, label, footer, color }`) and `options` (any `GeoTagger` option below).
 
 Methods: `start()`, `stop()`, `capture()`, `stampFile(file)`, `restamp()`, `retake()`, `download()` and `share()`.
 
-Events, all bubbling: `geotag-stamped` (detail is the result, with `blob`, `fileName`, `facts`, `place`), `geotag-download` (cancel it with `preventDefault()` to handle saving yourself), `geotag-error`, `geotag-settings` and `geotag-timerchange`.
+Events, all bubbling: `geotag-stamped` (detail is the result, with `blob`, `fileName`, `facts`, `place`), `geotag-download` (cancel it with `preventDefault()` to handle saving yourself), `geotag-error`, `geotag-settings`, `geotag-timerchange` and `geotag-fence` (entering, leaving or staying in a fence).
+
+### Geofences
+
+A fence is an area on the map: a circle with a radius in metres, or a polygon. Give the camera a list of them and every photo records whether it was taken inside.
+
+```html
+<geo-tagger fence-mode="require" max-accuracy="50" fence-dwell="300" style="height: 100vh"></geo-tagger>
+
+<script type="module">
+  const cam = document.querySelector('geo-tagger');
+  cam.fences = [
+    { id: 'c', name: 'Block C', lat: 12.9716, lon: 77.5946, radius: 100 },
+    { id: 'yard', name: 'Yard', polygon: [{ lat: 12.970, lon: 77.590 }, { lat: 12.970, lon: 77.592 }, { lat: 12.972, lon: 77.591 }] }
+  ];
+  cam.addEventListener('geotag-stamped', (e) => console.log(e.detail.facts.fence));
+  // { inside: true, id: 'c', name: 'Block C', distance: 62.4, certain: true, insideIds: ['c'] }
+  cam.addEventListener('geotag-fence', (e) => console.log(e.detail.type, e.detail.fence.name)); // enter, exit or dwell
+</script>
+```
+
+The camera shows "Inside Block C" or "120 m from Block C" while you aim, and the same line is printed on the stamp. Leave `fence` out of `stamp-fields` to keep it off the photo. A list you already have as GeoJSON works too: `cam.fences = fencesFromGeoJSON(data)`, where a `Point` needs a `radius` property.
+
+`distance` is metres to the fence's edge. `certain` is `false` when the edge is closer than the GPS accuracy, so the phone could really be on the other side.
+
+With `fence-mode="require"`, a photo outside every fence is refused before its position is sent to any map or address service, and `geotag-error` carries an `OutsideFenceError`. If no fences are set, every photo is refused. To allow for GPS drift, make the fence bigger or set `cam.options = { fenceTolerance: 20 }` (metres). A photo refused for `max-accuracy` gives a `LowAccuracyError`. Both rules also cover photos from the gallery, but many camera apps don't save an accuracy, and those pass the accuracy rule. Add `no-upload` to accept live photos only.
+
+Three limits to plan around:
+
+- **It works only while the page is open.** Browsers have no background location, so a web page can't notice someone arriving with their phone locked. That needs a native app.
+- **It is not proof on its own.** Someone determined can fake their phone's location or change code running in their own browser. Check the uploaded photo's position on your server, where `checkFences` also runs under Node, and treat the result as evidence rather than a guarantee.
+- **Phone GPS is often 5 to 30 m out**, and worse indoors. Fences under about 50 m will turn away people who are really there.
+
+To use fences without the camera, attach a monitor to a location watcher:
+
+```js
+import { LocationWatcher, GeofenceMonitor } from 'terrastamp';
+
+const monitor = new GeofenceMonitor(new LocationWatcher(), { fences, dwellMs: 5 * 60 * 1000 });
+monitor.addEventListener('enter', (e) => console.log('Arrived at', e.detail.fence.name));
+monitor.addEventListener('exit', (e) => console.log('Left', e.detail.fence.name));
+monitor.start();
+```
+
+It changes its mind only when a fix is clearly past the edge or three in a row agree, so a jittery signal doesn't fire a stream of events. Fixes vaguer than 100 m are ignored (`maxAccuracy`), so on a laptop without GPS it may never report anything.
 
 ### Theming
 
@@ -110,7 +159,7 @@ geo-tagger {
 geo-tagger::part(shutter) { border-color: #2563eb; }
 ```
 
-For deeper changes, these CSS parts are exposed: `top-bar`, `gps`, `viewport`, `intro`, `panel`, `status`, `timer-dial`, `details`, `shutter`, `start-button` and `download-button`. The element loads no web fonts; it uses Archivo when the page provides it and falls back to Helvetica or Arial.
+For deeper changes, these CSS parts are exposed: `top-bar`, `gps`, `viewport`, `intro`, `panel`, `status`, `fence`, `timer-dial`, `details`, `shutter`, `start-button` and `download-button`. The element loads no web fonts; it uses Archivo when the page provides it and falls back to Helvetica or Arial.
 
 ### React and Vue
 
@@ -128,6 +177,8 @@ import { GeoTagger } from 'terrastamp/react';
   onStamped={(r) => upload(r.blob, r.fileName)}
 />
 ```
+
+Fences work the same way: pass `fences` and `fenceMode`, and listen with `onFence` in React or `@fence` in Vue.
 
 ```vue
 <script setup>
@@ -158,9 +209,52 @@ const result = await tagger.stampFrame(await camera.grab());
 // result.blob is a JPEG with the stamp drawn on and EXIF GPS written in
 ```
 
-`GeoTagger` options: `googleMapsKey`, `mapType`, `tileUrl` and `tileAttribution` (your own tile server), `indiaPost` and `indiaPostBaseUrl` (the offline India Post fallback), `resolvers` (replace address lookup entirely), `offline`, `places`, `caption`, `note`, `branding`, `font`, `time` (`{ hour12, dateOrder: 'dmy' | 'mdy' | 'ymd' }`), `goodAccuracy` and `sharpenMs` (how sharp a GPS fix to wait for, and for how long), `quality`, `fileSuffix` and `software`.
+`GeoTagger` options: `googleMapsKey`, `mapType`, `tileUrl` and `tileAttribution` (your own tile server), `indiaPost` and `indiaPostBaseUrl` (the offline India Post fallback), `resolvers` (replace address lookup entirely), `offline`, `places`, `caption`, `note`, `branding`, `font`, `time` (`{ hour12, dateOrder: 'dmy' | 'mdy' | 'ymd' }`), `goodAccuracy` and `sharpenMs` (how sharp a GPS fix to wait for, and for how long), `quality`, `fileSuffix`, `software`, `coordFormat`, `fences`, `fenceMode`, `fenceTolerance`, `maxAccuracy` and `hash`.
 
-The lower-level pieces are exported too: `LocationWatcher`, `lookupAddress` with `osmResolver`, `googleResolver` and `indiaPostResolver`, `loadMap`, `renderStamp`, `encodeJpeg`, and the EXIF helpers `readExif`, `photoFacts`, `buildExif`, `insertExif` and `gpsFromFix`. TypeScript types ship with the package. See `examples/` for an embedded page, a page with its own buttons, and a stamp design preview.
+The lower-level pieces are exported too: `LocationWatcher`, `lookupAddress` with `osmResolver`, `googleResolver` and `indiaPostResolver`, `loadMap`, `renderStamp`, `encodeJpeg`, and the EXIF helpers `readExif`, `photoFacts`, `buildExif`, `insertExif` and `gpsFromFix`. TypeScript types ship with the package. See `examples/` for an embedded page, a page with its own buttons, a geofenced camera with route and exports, and a stamp design preview.
+
+### Record a route
+
+`TrackRecorder` keeps the path the device travels, with distance, time and speed. It skips vague fixes, the small wobble of a phone standing still, and impossible jumps.
+
+```js
+import { TrackRecorder, formatDistance } from 'terrastamp';
+
+const track = new TrackRecorder(cam.location); // or tagger.location, or a new LocationWatcher()
+track.addEventListener('point', () => {
+  console.log(formatDistance(track.distance), (track.averageSpeed * 3.6).toFixed(1), 'km/h');
+});
+track.start();   // pause() stops adding points; start() again carries on in a new segment
+```
+
+`track.points` holds the points, `distance` is in metres, `duration` in milliseconds, and `averageSpeed` and `maxSpeed` in metres a second. Like fences, it records only while the page is open and the screen is on. Points live in memory, so save them yourself if they must survive a reload.
+
+### Export photos and routes
+
+```js
+import { toGeoJSON, toCSV, toGPX, toKML } from 'terrastamp';
+
+toGeoJSON(photos, { track: track.points }); // an object, for Leaflet, Mapbox, QGIS or PostGIS
+toCSV(photos);                              // text, one row per photo
+toGPX(photos, { track: track.points });     // text, for GPS apps
+toKML(photos, { track: track.points });     // text, for Google Earth and My Maps
+```
+
+`photos` is a list of results from `geotag-stamped` or `stampFrame()`. Each photo carries its file name, time, position, accuracy, address, fence and hash. GPX and KML hold only the parts their formats have a place for.
+
+### Smaller helpers
+
+| Function | What it gives you |
+| --- | --- |
+| `formatDms(lat, lon)` | `12°58'17.8"N 77°35'40.4"E` |
+| `plusCode(lat, lon)` | A 10-digit Plus Code such as `8FVC2222+22`. It works offline. |
+| `mapLinks(lat, lon)` | Links that open the spot: `{ google, apple, osm, geo }`. |
+| `distanceMetres(lat1, lon1, lat2, lon2)`, `bearingDegrees(...)` | Distance and compass direction between two positions. |
+| `pathDistance(points)`, `formatDistance(metres)` | Length of a path, and text such as `1.2 km`. |
+| `checkFences(fences, lat, lon, accuracy)`, `fenceDistance(fence, lat, lon)` | Check one position without a monitor. |
+| `sha256Hex(blob)` | A file's SHA-256 as hex. |
+
+With the `hash` option on, send `sha256` to your server with the photo. Anyone holding the file later can hash it again to see whether it changed since you stored that value. A hash doesn't show who took the photo or that its location is real.
 
 ### Saved places
 
@@ -197,7 +291,7 @@ There is nothing to install and no build step. Browsers allow the camera and loc
 
 ## Project layout
 
-`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js` and `time.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback. `test/` has the unit tests, and `examples/` the demos.
+`index.html` is the app; it uses the element and adds a settings sheet for the caption, saved places, the Google key and offline mode. `playground.html` is the settings playground. `src/` is the package: `element.js` (the camera element), `react.js` and `vue.js` (the wrappers), `geotagger.js` (the headless core), `geolocation.js`, `camera.js`, `address.js`, `map.js`, `stamp.js`, `exif.js`, `time.js`, `geofence.js`, `track.js` (route recording), `coords.js` (coordinate formats and links), `export.js` and `hash.js`. `geo/` holds the India Post office directory split into map cells for the offline fallback. `test/` has the unit tests, and `examples/` the demos.
 
 ## Contributing
 

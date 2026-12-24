@@ -6,10 +6,28 @@ import { lookupAddress, osmResolver, googleResolver, indiaPostResolver } from '.
 import { loadMap } from './map.js';
 import { renderStamp, encodeImage } from './stamp.js';
 import { readExif, photoFacts, gpsFromFix } from './exif.js';
+import { checkFences, describeFence } from './geofence.js';
+import { sha256Hex } from './hash.js';
 import { exifStamp, deviceOffset, parseWhen } from './time.js';
 
 export class NoLocationError extends Error {
   constructor(message = 'This photo has no GPS position saved in it.') { super(message); this.name = 'NoLocationError'; }
+}
+
+/** Thrown when fenceMode is 'require' and the photo is outside every fence. fence: the checkFences() result, or null with no fences set. */
+export class OutsideFenceError extends Error {
+  constructor(fence) {
+    super(fence ? `This photo is outside the allowed area: ${describeFence(fence)}.` : 'Photos must be inside a fence, but no fences are set.');
+    this.name = 'OutsideFenceError'; this.fence = fence;
+  }
+}
+
+/** Thrown when the GPS accuracy is worse than maxAccuracy. accuracy and limit are in metres. */
+export class LowAccuracyError extends Error {
+  constructor(accuracy, limit) {
+    super(`GPS is only accurate to ${Math.round(accuracy)} m, and this photo needs ${limit} m or better.`);
+    this.name = 'LowAccuracyError'; this.accuracy = accuracy; this.limit = limit;
+  }
 }
 
 const DEFAULTS = {
@@ -32,6 +50,12 @@ const DEFAULTS = {
   stampStyle: undefined,  // { panel, ink, muted, scale, position: 'bottom' | 'top' }
   format: 'jpeg',         // 'jpeg', 'webp' or 'png'; only JPEG carries EXIF
   exif: true,             // false: write no EXIF tags into the JPEG
+  coordFormat: 'decimal', // 'decimal', 'dms' or 'plus', or a list such as ['decimal', 'plus']
+  fences: [],             // geofences, see geofence.js
+  fenceMode: 'record',    // 'record': note the fence in the result; 'require': refuse photos outside
+  fenceTolerance: 0,      // metres outside the edge that 'require' still accepts
+  maxAccuracy: 0,         // refuse photos with GPS vaguer than this many metres; 0 = no limit
+  hash: false,            // true: add the file's SHA-256 to the result
   goodAccuracy: 30,       // metres; wait for a fix at least this sharp...
   sharpenMs: 12000,       // ...for up to this long
   quality: 0.92,
@@ -75,7 +99,17 @@ export class GeoTagger extends EventTarget {
     return { place, map };
   }
 
+  /** Apply the accuracy and fence rules to a position, before it is sent to any map or address service. */
+  checkRules(facts) {
+    const o = this.options;
+    if (o.maxAccuracy > 0 && facts.acc > o.maxAccuracy) throw new LowAccuracyError(facts.acc, o.maxAccuracy);
+    const fence = checkFences(o.fences, facts.lat, facts.lon, facts.acc);
+    if (fence) facts.fence = fence;
+    if (o.fenceMode === 'require' && !(fence && (fence.inside || fence.distance <= o.fenceTolerance))) throw new OutsideFenceError(fence);
+  }
+
   async finish(bitmap, facts, extra = {}) {
+    this.checkRules(facts);
     this.dispatchEvent(new CustomEvent('progress', { detail: { step: 'place' } }));
     const { place, map } = await this.place(facts);
     const result = { bitmap, facts, place, map, ...extra };
@@ -92,9 +126,10 @@ export class GeoTagger extends EventTarget {
     const time = { ...(o.time || {}) };
     if (!time.locale && o.language) time.locale = o.language;
     const cv = renderStamp(result.bitmap, result.facts, result.place, result.map,
-      { caption: o.caption, note: o.note, branding: o.branding, font: o.font, time, fields: o.fields, style: o.stampStyle });
+      { caption: o.caption, note: o.note, branding: o.branding, font: o.font, time, fields: o.fields, style: o.stampStyle, coordFormat: o.coordFormat });
     const { blob, fileName, type } = await encodeImage(cv, result.facts, result.place,
       { format: o.format, quality: o.quality, exif: o.exif, software: o.software, fileSuffix: o.fileSuffix });
+    if (o.hash) result.sha256 = await sha256Hex(blob); else delete result.sha256;
     Object.assign(result, { blob, fileName, type, canvas: cv, mapNote: (result.map && result.map.note) || '' });
     this.dispatchEvent(new CustomEvent('stamped', { detail: result }));
     return result;
@@ -106,7 +141,9 @@ export class GeoTagger extends EventTarget {
    */
   async stampFrame(bitmap, when = new Date()) {
     this.dispatchEvent(new CustomEvent('progress', { detail: { step: 'location' } }));
-    const fix = await this.location.capture(this.options.goodAccuracy, this.options.sharpenMs);
+    const { goodAccuracy, maxAccuracy, sharpenMs } = this.options;
+    const good = maxAccuracy > 0 ? Math.min(goodAccuracy, maxAccuracy) : goodAccuracy; // keep waiting until the photo would be accepted
+    const fix = await this.location.capture(good, sharpenMs);
     const c = fix.coords, stamp = exifStamp(when);
     const facts = {
       lat: c.latitude, lon: c.longitude, alt: c.altitude, acc: c.accuracy, when: stamp,

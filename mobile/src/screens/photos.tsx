@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActionSheetIOS, FlatList, Pressable, Text, View } from 'react-native';
+import { ActionSheetIOS, FlatList, Pressable, View } from 'react-native';
 import { PhotoMap } from '@/components/photo-map';
-import { Button, Empty } from '@/components/ui';
+import { Body, Button, Card, Empty, Heading, Label } from '@/components/ui';
 import { usePhotos, type Photo } from '@/state/photos';
 import { useSettings } from '@/state/settings';
 import { useTheme } from '@/theme';
@@ -26,7 +26,7 @@ export function PhotosScreen() {
   const open = (p: Photo) => router.push(`/photo/${p.id}`);
 
   if (!photos.length) {
-    return <View style={{ flex: 1, backgroundColor: t.bg }}><Empty title="No photos yet" text="Photos you take with the Terrastamp camera appear here, with their position and time." /></View>;
+    return <View style={{ flex: 1, backgroundColor: t.bg }}><Empty kicker="Photos" title="Nothing here, " accent="yet." text="Photos you take with the Terrastamp camera appear here, with their position and time." /></View>;
   }
 
   async function send([, ext, type, make]: (typeof FORMATS)[number]) {
@@ -43,24 +43,26 @@ export function PhotosScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ flexDirection: 'row', gap: 10, padding: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 }}>
         <View style={{ flex: 1 }}><Button label={map ? 'Show list' : 'Show map'} onPress={() => setMap(!map)} /></View>
         <View style={{ flex: 1 }}><Button label="Export" onPress={choose} /></View>
       </View>
-      {choosing ? <View style={{ gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>{FORMATS.map(f => <Button key={f[1]} label={f[0]} onPress={() => send(f)} />)}</View> : null}
+      {choosing ? <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 14 }}>{FORMATS.map(f => <Button key={f[1]} label={f[0]} onPress={() => send(f)} />)}</View> : null}
       {map ? (offline
-        ? <Empty title="The map is off" text="Offline mode is on, so the app does not download maps. You can change this in Settings." />
+        ? <Empty kicker="Offline mode" title="The map is " accent="off." text="Offline mode is on, so the app does not download maps. You can change this in Settings." />
         : <PhotoMap photos={photos} onOpen={open} />)
         : (
-          <FlatList data={photos} keyExtractor={p => p.id} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 32, gap: 10 }}
-            renderItem={({ item: p }) => (
-              <Pressable accessibilityRole="button" onPress={() => open(p)} style={{ flexDirection: 'row', gap: 12, padding: 10, backgroundColor: t.card, borderRadius: 14, borderCurve: 'continuous' }}>
-                <Image source={{ uri: photoUri(p.fileName) }} style={{ width: 76, height: 76, borderRadius: 8 }} contentFit="cover" recyclingKey={p.id} />
-                <View style={{ flex: 1, gap: 3, justifyContent: 'center' }}>
-                  <Text numberOfLines={2} style={{ color: t.text, fontSize: 16, fontWeight: '600' }}>{p.place.desc?.title || 'No address found'}</Text>
-                  <Text style={{ color: t.muted, fontSize: 14 }}>{formatWhen(p.facts.when, p.facts.offset, { hour12, dateOrder })}</Text>
-                  {p.facts.fence ? <Text style={{ color: t.muted, fontSize: 14 }}>{p.facts.fence.inside ? 'Inside' : 'Outside'} {p.facts.fence.name}</Text> : null}
-                </View>
+          <FlatList data={photos} keyExtractor={p => p.id} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, gap: 14 }}
+            renderItem={({ item: p, index }) => (
+              <Pressable accessibilityRole="button" onPress={() => open(p)}>
+                <Card pop={index === 0} style={{ flexDirection: 'row' }}>
+                  <Image source={{ uri: photoUri(p.fileName) }} style={{ width: 96, minHeight: 112, borderRightWidth: 2, borderColor: t.edge }} contentFit="cover" recyclingKey={p.id} />
+                  <View style={{ flex: 1, gap: 6, padding: 14, justifyContent: 'center' }}>
+                    <Heading accessibilityRole="text" size={23} numberOfLines={2}>{p.place.desc?.title || 'No address found'}</Heading>
+                    <Label style={{ fontSize: 11, letterSpacing: 0.8 }}>{formatWhen(p.facts.when, p.facts.offset, { hour12, dateOrder })}</Label>
+                    {p.facts.fence ? <Body muted size={14}>{p.facts.fence.inside ? 'Inside' : 'Outside'} {p.facts.fence.name}</Body> : null}
+                  </View>
+                </Card>
               </Pressable>
             )} />
         )}

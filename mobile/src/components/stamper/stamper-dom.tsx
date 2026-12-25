@@ -33,7 +33,7 @@ async function stamp({ photo, facts, place, map, options: o }: StampJob): Promis
   const canvas = renderStamp(bitmap, facts, place, tiles, {
     caption: [{ text: o.title, style: 'title' }, { text: o.line, style: 'body' }],
     note: o.note, coordFormat: o.coordFormat, time: { hour12: o.hour12, dateOrder: o.dateOrder }, style: { position: o.position },
-    branding: { show: o.branding, label: 'Terrastamp', footer: 'Captured with Terrastamp' }
+    branding: { show: o.branding, label: 'Terrastamp', footer: 'Captured with Terrastamp', color: '#e8572a' }
   });
   const { blob } = await encodeImage(canvas, facts, place, { quality: 0.92, software: 'Terrastamp' });
   const url = await new Promise<string>((res, rej) => {

@@ -1,5 +1,3 @@
-import { Stack } from 'expo-router';
+import { TabStack } from '@/components/tab-stack';
 
-export default function SettingsLayout() {
-  return <Stack><Stack.Screen name="index" options={{ title: 'Settings' }} /></Stack>;
-}
+export default function SettingsLayout() { return <TabStack title="Settings" />; }

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useMemo, useRef, useState } from 'react';
 import { Linking, PanResponder, Pressable, Text, View } from 'react-native';
 import type { Photo } from '@/state/photos';
-import { useTheme } from '@/theme';
+import { ember, fonts, hardShadow, ink, useTheme } from '@/theme';
 import { fit, MAX_ZOOM, TILE, TILE_CREDIT, TILE_HEADERS, tilesFor, toWorld, type World } from '@/utils/tiles';
 
 type Camera = { centre: World; zoom: number };
@@ -31,22 +31,22 @@ export function PhotoMap({ photos, onOpen }: { photos: Photo[]; onOpen: (p: Phot
         return (
           <Pressable key={photo.id} accessibilityRole="button" accessibilityLabel={`Photo at ${photo.place.desc?.title || 'this position'}`} onPress={() => onOpen(photo)}
             style={{ position: 'absolute', left: left - 22, top: top - 22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#15803d', borderWidth: 3, borderColor: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.4)' }} />
+            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: ember, borderWidth: 2, borderColor: ink, boxShadow: hardShadow(2, ink) }} />
           </Pressable>
         );
       })}
-      <View style={{ position: 'absolute', right: 12, top: 12, gap: 8 }}>
+      <View style={{ position: 'absolute', right: 12, top: 12, gap: 10 }}>
         {([['Zoom in', '+', 1], ['Zoom out', '−', -1]] as const).map(([label, text, by]) => (
           <Pressable key={text} accessibilityRole="button" accessibilityLabel={label}
             onPress={() => setMoved({ centre: cam.centre, zoom: Math.min(MAX_ZOOM, Math.max(1, cam.zoom + by)) })}
-            style={{ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.card }}>
-            <Text style={{ color: t.text, fontSize: 24, lineHeight: 28 }}>{text}</Text>
+            style={{ width: 44, height: 44, borderRadius: 6, borderWidth: 2, borderColor: t.edge, boxShadow: hardShadow(3, t.edge), alignItems: 'center', justifyContent: 'center', backgroundColor: t.card }}>
+            <Text style={{ fontFamily: fonts.medium, color: t.text, fontSize: 24, lineHeight: 28 }}>{text}</Text>
           </Pressable>
         ))}
       </View>
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}
-        style={{ position: 'absolute', left: 0, top: 0, backgroundColor: 'rgba(255,255,255,.85)', padding: 6 }}>
-        <Text style={{ color: '#222', fontSize: 11 }}>{TILE_CREDIT}</Text>
+        style={{ position: 'absolute', left: 0, top: 0, backgroundColor: '#f8f4ed', padding: 6 }}>
+        <Text style={{ fontFamily: fonts.text, color: '#1a1714', fontSize: 11 }}>{TILE_CREDIT}</Text>
       </Pressable>
     </View>
   );

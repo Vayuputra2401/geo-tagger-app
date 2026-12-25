@@ -1,5 +1,3 @@
-import { Stack } from 'expo-router';
+import { TabStack } from '@/components/tab-stack';
 
-export default function PhotosLayout() {
-  return <Stack><Stack.Screen name="index" options={{ title: 'Photos' }} /></Stack>;
-}
+export default function PhotosLayout() { return <TabStack title="Photos" />; }

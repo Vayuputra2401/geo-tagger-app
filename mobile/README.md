@@ -49,3 +49,7 @@ npx eas-cli@latest build --profile production -p all
 npx eas-cli@latest submit -p ios
 npx eas-cli@latest submit -p android                       # upload the first Android build by hand in Play Console
 ```
+
+## Design
+
+The look follows the owner's GitHub profile README and portfolio: paper and ink surfaces with one ember accent, 2 px outlines on hard offset shadows, Instrument Serif headings, Geist text and Geist Mono labels. Colours and fonts are in `src/theme.ts`, and the shared parts are in `src/components/ui.tsx`. The fonts are bundled with the app and are under the SIL Open Font License.

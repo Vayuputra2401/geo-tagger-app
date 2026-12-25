@@ -2,7 +2,7 @@
 
 All notable changes to this project are written down here. Versions follow [semantic versioning](https://semver.org/): a patch release fixes bugs, a minor release adds features without breaking anything, and a major release may change the API.
 
-## 1.1.0 (2026-12-24)
+## 1.1.0 (2026-12-25)
 
 Everything new is off until you turn it on. A page written for 1.0 works as before.
 

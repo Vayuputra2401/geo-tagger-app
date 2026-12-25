@@ -310,11 +310,12 @@ OpenStreetMap's public servers are run by volunteers and have usage policies for
 
 ## Releasing (maintainers)
 
-Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). To publish one:
+Releases follow [semantic versioning](https://semver.org/) and are listed in [CHANGELOG.md](CHANGELOG.md). **Merging a new version number into `main` publishes it to npm straight away**, so test on a real phone first. npm never lets a version number be used twice.
 
-1. Update the version in `package.json` and add it to the changelog, then merge to `main`.
-2. Create a GitHub release targeting `main`, and type a new tag such as `v1.1.0` that matches the version. Don't pick an existing tag: the release builds from the commit the tag points at.
-3. The **Publish to npm** workflow checks the tag against `package.json`, runs the tests and publishes.
+1. In your pull request, update the version in `package.json` and add an entry for it to the changelog, with a heading such as `## 1.2.0 (2027-01-15)`.
+2. Merge to `main`. The **Publish to npm** workflow runs the tests, publishes the version and creates the GitHub release with the changelog entry as its notes.
+
+Merges that leave the version alone publish nothing. If the workflow fails, fix the cause and run it again from the Actions tab.
 
 Publishing uses npm trusted publishing, so no npm token or repository secret is needed and every version carries provenance. On npmjs.com, terrastamp lists GitHub Actions with this repository and the workflow `publish.yml` as its trusted publisher. If the workflow file is renamed, update that setting too. npm can take a few minutes to show a new version after the workflow finishes.
 

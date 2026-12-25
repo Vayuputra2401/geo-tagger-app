@@ -1,15 +1,20 @@
 name: Publish to npm
-# Runs when you publish a GitHub release whose tag matches package.json's version, such as v1.0.0.
+# Runs on every push to main. When package.json has a version that isn't on npm yet, it tests and
+# publishes that version, then creates the matching GitHub release. Otherwise it does nothing.
 # Publishes through npm trusted publishing (OIDC): no npm token or repository secret is needed.
 # npmjs.com must list this repo and publish.yml as the trusted publisher for terrastamp.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:   # to try again by hand after a failure
 permissions:
-  contents: read
+  contents: write   # creates the tag and GitHub release
   id-token: write   # lets npm verify this workflow (trusted publishing) and record provenance
+concurrency:
+  group: publish
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,15 +22,39 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - name: Check the release tag matches package.json
+      - name: Look for a new version
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          tag="${GITHUB_REF_NAME#[vV]}"
-          if [ "$version" != "$tag" ]; then
-            echo "Release tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Prints nothing when this version isn't published. A registry error stops the job here.
+          found="$(npm view "terrastamp@$version" version)"
+          if [ -z "$found" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+          if ! grep -qxF "v$version" <<< "$tags"; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
+          echo "Version $version: on npm: ${found:-no}"
+      - name: Read the changelog entry
+        if: steps.check.outputs.publish == 'true' || steps.check.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{on = ($2 == v); if (on) print > "/dev/stderr"; next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "CHANGELOG.md has no entry for $VERSION, so it wasn't published" >&2
             exit 1
           fi
-      - run: npm test
+      - if: steps.check.outputs.publish == 'true'
+        run: npm test
       # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
-      - run: npm install -g npm@latest
-      - run: npm publish --access public
+      - if: steps.check.outputs.publish == 'true'
+        run: npm install -g npm@latest
+      - if: steps.check.outputs.publish == 'true'
+        run: npm publish --access public
+      - name: Create the GitHub release
+        if: steps.check.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Terrastamp $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

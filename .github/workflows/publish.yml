@@ -29,12 +29,12 @@ jobs:
         run: |
           version="$(node -p "require('./package.json').version")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # Prints nothing when this version isn't published. A registry error stops the job here.
-          found="$(npm view "terrastamp@$version" version)"
-          if [ -z "$found" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+          # Compare with the full list: asking npm for one missing version looks the same as npm being down.
+          published="$(npm view terrastamp versions --json)"
+          if ! grep -qF "\"$version\"" <<< "$published"; then echo "publish=true" >> "$GITHUB_OUTPUT"; fi
           tags="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
           if ! grep -qxF "v$version" <<< "$tags"; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
-          echo "Version $version: on npm: ${found:-no}"
+          cat "$GITHUB_OUTPUT"
       - name: Read the changelog entry
         if: steps.check.outputs.publish == 'true' || steps.check.outputs.release == 'true'
         env:

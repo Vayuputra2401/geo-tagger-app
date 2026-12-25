@@ -8,40 +8,40 @@
 <meta name="description" content="Try every setting of the geo-tagger camera element live and copy the HTML, React or Vue code.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0f0f0e;--chrome:#1a1917;--ink:#ecebe6;--soft:#9b978e;--line:#2e2c29;--field:#141412;--accent:#ff6a1a;--accent-ink:#1d0e04}
+:root{color-scheme:dark;--bg:#0c0f17;--chrome:#0c0f17;--ink:#eff2f6;--soft:#a2aab8;--line:#333a48;--field:#171b25;--accent:#2453dc;--accent-ink:#fff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.5 Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif}
-header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:1px solid var(--line)}
-header h1{margin:0;font-size:18px;font-weight:600}
+body{margin:0;background:var(--chrome);color:var(--ink);font:15px/1.5 Geist,"Helvetica Neue",Helvetica,Arial,sans-serif}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:2px solid var(--ink)}
+header h1{margin:0;font:400 30px/1.1 "Instrument Serif",Georgia,serif}
 header nav{display:flex;gap:16px;margin-left:auto;font-size:14px}
 a{color:var(--ink);text-underline-offset:3px}
 main{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
 main > *{min-width:0}
-@media (min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.side{position:sticky;top:0;max-height:100vh;overflow:auto;border-left:1px solid var(--line)}}
+@media (min-width:960px){main{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.side{position:sticky;top:0;max-height:100vh;overflow:auto;border-left:2px solid var(--ink)}}
 section{padding:18px 16px 22px;border-bottom:1px solid var(--line)}
-h2{margin:0 0 4px;font-size:16px;font-weight:600}
+h2{margin:0 0 4px;font-size:18px;font-weight:600}
 p.tip{margin:0 0 12px;color:var(--soft);font-size:14px;max-width:44em}
-canvas#preview{display:block;width:100%;height:auto;border-radius:4px;background:#000}
-geo-tagger{display:grid;height:min(78vh,720px);border:1px solid var(--line);border-radius:4px;--gt-radius:4px}
+canvas#preview{display:block;width:100%;height:auto;border-radius:10px;border:2px solid var(--ink);background:#000}
+geo-tagger{display:grid;height:min(78vh,720px);border:2px solid var(--ink);border-radius:10px;--gt-radius:8px;--gt-font-display:"Instrument Serif",Georgia,serif;--gt-title-weight:400}
 fieldset{border:0;margin:0 0 16px;padding:0}
 legend{padding:0;margin:0 0 6px;font-size:14px;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
-label{display:grid;gap:3px;font-size:13px;color:var(--soft)}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
 label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;min-height:32px}
-input[type=text],input[type=number],select{font-size:15px;font-family:inherit;padding:8px 10px;border-radius:4px;border:1px solid var(--line);background:var(--field);color:var(--ink);width:100%}
-input[type=color]{width:100%;height:38px;padding:2px;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+input[type=text],input[type=number],select{font-size:15px;font-family:inherit;padding:8px 10px;border-radius:8px;border:2px solid var(--ink);background:var(--field);color:var(--ink);width:100%}
+input[type=color]{width:100%;height:38px;padding:2px;border:2px solid var(--ink);border-radius:8px;background:var(--field)}
 input[type=range]{width:100%;accent-color:var(--accent)}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .fields{display:flex;flex-wrap:wrap;gap:2px 14px}
 .code{position:relative}
 .tabs{display:flex;gap:4px;margin-bottom:8px}
-.tabs button,.copy{min-height:36px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--soft);font-weight:500;font-size:14px;font-family:inherit;cursor:pointer}
-.tabs button[aria-selected=true]{color:var(--ink);border-color:#5a5650}
+.tabs button,.copy{min-height:36px;padding:0 12px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-weight:500;font-size:14px;font-family:inherit;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--bg);background:var(--ink)}
 .copy{position:absolute;right:8px;top:52px;background:var(--chrome);color:var(--ink)}
-pre{margin:0;padding:14px;overflow:auto;background:var(--field);border:1px solid var(--line);border-radius:4px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d9d6cf;white-space:pre}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+pre{margin:0;padding:14px;overflow:auto;background:var(--field);border:2px solid var(--ink);border-radius:10px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#dde2ea;white-space:pre}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f6b72c;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -106,11 +106,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       </fieldset>
       <fieldset class="grid">
         <legend>Colours</legend>
-        <label>Stamp panel<input type="color" name="stampPanel" value="#000000"></label>
-        <label>Panel opacity <input type="range" name="stampOpacity" min="0.2" max="1" step="0.05" value="0.55"></label>
+        <label>Stamp panel<input type="color" name="stampPanel" value="#0c0f17"></label>
+        <label>Panel opacity <input type="range" name="stampOpacity" min="0.2" max="1" step="0.05" value="0.8"></label>
         <label>Stamp text<input type="color" name="stampInk" value="#ffffff"></label>
-        <label>Badge<input type="color" name="stampBadge" value="#16a34a"></label>
-        <label>Camera accent<input type="color" name="accent" value="#ff6a1a"></label>
+        <label>Badge<input type="color" name="stampBadge" value="#2453dc"></label>
+        <label>Camera accent<input type="color" name="accent" value="#2453dc"></label>
       </fieldset>
       <fieldset class="grid">
         <legend>File and privacy</legend>
@@ -166,10 +166,10 @@ function state() {
     bools: { 'no-branding': !!f.get('noBranding'), 'no-exif': !!f.get('noExif'), offline: !!f.get('offline'), hash: !!f.get('hash') },
     caption: v('caption'), fence,
     css: {
-      '--gt-stamp-panel': v('stampPanel') === '#000000' && v('stampOpacity') === '0.55' ? '' : hexA(v('stampPanel'), v('stampOpacity')),
+      '--gt-stamp-panel': v('stampPanel') === '#0c0f17' && v('stampOpacity') === '0.8' ? '' : hexA(v('stampPanel'), v('stampOpacity')),
       '--gt-stamp-ink': v('stampInk') === '#ffffff' ? '' : v('stampInk'),
-      '--gt-stamp-badge': v('stampBadge') === '#16a34a' ? '' : v('stampBadge'),
-      '--gt-accent': v('accent') === '#ff6a1a' ? '' : v('accent')
+      '--gt-stamp-badge': v('stampBadge') === '#2453dc' ? '' : v('stampBadge'),
+      '--gt-accent': v('accent') === '#2453dc' ? '' : v('accent')
     },
     raw: { coordFormat: v('coordFormat').split(',').filter(Boolean), fields, scale: +v('stampScale'), position: v('stampPosition') || 'bottom', panel: hexA(v('stampPanel'), v('stampOpacity')),
       ink: v('stampInk'), badge: v('stampBadge'), dateOrder: v('dateFormat') || 'dmy', hour12: v('clock') !== '24', locale: v('lang') || 'en',

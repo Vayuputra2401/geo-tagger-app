@@ -2,6 +2,21 @@
 
 All notable changes to this project are written down here. Versions follow [semantic versioning](https://semver.org/): a patch release fixes bugs, a minor release adds features without breaking anything, and a major release may change the API.
 
+## 1.2.0 (2026-12-25)
+
+A new look. No option, event, part or method changed. Pages that set the `--gt-` colours keep their own colours.
+
+### Changed
+- The stamp is one card with the map filling its left side. The place stands out, the address is quieter, and the label is a tab on the card. The default panel is `rgba(12,15,23,.8)` and the default badge and pin are blue (`#2453dc`).
+- `<geo-tagger>` has outlined buttons on hard shadows and new default colours. Its first screen shows an example stamp.
+- The fence status has a small plan of a circular fence that shows which side of it you are on, north at the top.
+- A long place name on the stamp gets smaller, then takes a second line, instead of being cut off.
+- `drawMapImage` no longer draws a white frame around the map.
+- The site, the playground and `examples/geofence.html` have the same look.
+
+### Added
+- `--gt-font-display` and `--gt-title-weight` set the typeface and weight of the camera's large text.
+
 ## 1.1.0 (2026-12-25)
 
 Everything new is off until you turn it on. A page written for 1.0 works as before.

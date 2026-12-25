@@ -8,7 +8,7 @@
 // lang, stamp-fields, stamp-position, stamp-scale, date-format, clock, format, quality, no-exif,
 // fence-mode (record|require), fence-dwell (seconds), max-accuracy (metres), coord-format, hash.
 // CSS variables: --gt-accent, --gt-accent-ink, --gt-bg, --gt-chrome, --gt-ink, --gt-soft, --gt-line,
-// --gt-ok, --gt-warn, --gt-bad, --gt-font, --gt-radius, and for the stamp drawn on the photo:
+// --gt-ok, --gt-warn, --gt-bad, --gt-font, --gt-font-display, --gt-title-weight, --gt-radius, and for the stamp drawn on the photo:
 // --gt-stamp-panel, --gt-stamp-ink, --gt-stamp-muted, --gt-stamp-badge, --gt-stamp-font.
 // Properties: caption, places, fences, note, branding, options (any GeoTagger option).
 // Events: geotag-stamped, geotag-download, geotag-error, geotag-settings, geotag-timerchange,
@@ -17,7 +17,8 @@
 
 import { GeoTagger, NoLocationError, OutsideFenceError, LowAccuracyError } from './geotagger.js';
 import { GeofenceMonitor, normalizeFences, checkFences, describeFence } from './geofence.js';
-import { formatCoords } from './coords.js';
+import { formatCoords, bearingDegrees } from './coords.js';
+import { distanceMetres } from './geolocation.js';
 import { Camera } from './camera.js';
 import { formatWhen } from './time.js';
 
@@ -28,92 +29,108 @@ const ICON = {
   image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 16l5-5 4 4 2.5-2.5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 };
 
-// Look: a plain field camera. Solid bars around a letterboxed viewfinder, one functional accent
-// (signal orange) for the main action, status shown as coloured text, no glass, glow or gradients.
+// Look: outlined controls on hard shadows over blue-black, like wayfinding signs. Cobalt is an area or
+// the main action, amber is you, and nothing else is coloured. No glass, glow or gradients.
 const CSS = `
-:host{--gt-accent:#ff6a1a;--gt-accent-ink:#1d0e04;--gt-bg:#0f0f0e;--gt-chrome:#1a1917;--gt-ink:#ecebe6;--gt-soft:#9b978e;--gt-line:#2e2c29;--gt-ok:#6cc47a;--gt-warn:#e3ad3b;--gt-bad:#f2604b;
-  --gt-font:Archivo,"Helvetica Neue",Helvetica,Arial,sans-serif;
+:host{--gt-accent:#2453dc;--gt-accent-ink:#fff;--gt-bg:#0c0f17;--gt-chrome:#0c0f17;--gt-ink:#eff2f6;--gt-soft:#a2aab8;--gt-line:#333a48;--gt-ok:#6fcf9b;--gt-warn:#f6b72c;--gt-bad:#ff8177;
+  --gt-font:Geist,"Helvetica Neue",Helvetica,Arial,sans-serif;--gt-font-display:var(--gt-font);
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);position:relative;min-height:420px;height:100%;background:var(--gt-bg);color:var(--gt-ink);font:15px/1.4 var(--gt-font);overflow:hidden;border-radius:var(--gt-radius,0);contain:content;-webkit-tap-highlight-color:transparent}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 svg{width:24px;height:24px;display:block}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
-button:focus-visible,label:focus-within{outline:2px solid var(--gt-accent);outline-offset:2px}
+button:focus-visible,label:focus-within{outline:3px solid var(--gt-warn);outline-offset:2px}
 button:disabled{opacity:.4;cursor:default}
-.top{display:flex;align-items:center;gap:4px;height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--gt-chrome);border-bottom:1px solid var(--gt-line)}
+.top{display:flex;align-items:center;gap:4px;height:calc(54px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--gt-chrome);border-bottom:2px solid var(--gt-ink)}
 .gps{display:flex;align-items:center;gap:8px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.dot{width:7px;height:7px;background:var(--gt-bad)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--gt-bad)}
 .dot.ok{background:var(--gt-ok)}.dot.warn{background:var(--gt-warn)}
 .spacer{flex:1}
 .icon{width:44px;height:44px;display:grid;place-items:center;color:var(--gt-ink)}
 .timer{display:flex;align-items:center;gap:6px;height:44px;padding:0 10px;font-weight:500;font-variant-numeric:tabular-nums}
 .timer svg{width:20px;height:20px}
-.timer.on{color:var(--gt-accent)}
-.view{position:relative;background:var(--gt-bg);overflow:hidden}
+.timer.on{color:var(--gt-chrome);background:var(--gt-ink);border-radius:8px;height:36px;margin:4px 0}
+.view{position:relative;background:var(--gt-bg);overflow:hidden;container-type:size}
 video,.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .shot{object-fit:contain}
 video.mirror{transform:scaleX(-1)}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .flash.go{animation:flash .32s ease-out}
 @keyframes flash{0%{opacity:.85}100%{opacity:0}}
-.count{position:absolute;inset:0;display:grid;place-items:center;font:600 min(38vw,180px)/1 var(--gt-font);color:#fff;font-variant-numeric:tabular-nums;pointer-events:none;background:rgba(0,0,0,.25)}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:400 min(48vw,220px)/1 var(--gt-font-display);color:#fff;font-variant-numeric:tabular-nums;pointer-events:none;background:rgba(0,0,0,.25)}
 .busy{position:absolute;left:0;right:0;top:0;height:3px;overflow:hidden;background:rgba(255,255,255,.08)}
-.busy::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:var(--gt-accent);animation:slide 1.1s ease-in-out infinite}
+.busy::after{content:"";position:absolute;top:0;bottom:0;width:35%;background:var(--gt-warn);animation:slide 1.1s ease-in-out infinite}
 @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .intro{position:absolute;left:0;right:0;bottom:0;padding:24px max(20px,env(safe-area-inset-left)) 28px}
-.intro h2{margin:0 0 10px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.01em;max-width:15em}
+.sample{display:flex;overflow:hidden;width:min(calc(100% - 6px),340px);margin:0 0 32px;border:2px solid var(--gt-ink);border-radius:10px;box-shadow:6px 6px 0 var(--gt-accent)}
+.sample svg{flex:none;width:104px;align-self:stretch;height:auto}
+.sample div{display:grid;align-content:center;gap:1px;padding:12px 14px;font-size:14px;line-height:1.4;color:var(--gt-soft)}
+.sample b{font-size:16px;line-height:1.25;font-weight:600;color:var(--gt-ink);padding-bottom:3px}
+@container (max-height:430px) and (max-width:799px){.sample{display:none}}
+.intro h2{margin:0 0 12px;font:var(--gt-title-weight,600) clamp(30px,9vw,44px)/1.1 var(--gt-font-display);text-wrap:balance;max-width:14em}
 .intro p{margin:0;color:var(--gt-soft);max-width:30em}
-.panel{min-width:0;background:var(--gt-chrome);border-top:1px solid var(--gt-line);padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.panel{min-width:0;background:var(--gt-chrome);border-top:2px solid var(--gt-line);padding:0 max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .line{min-height:40px;display:flex;align-items:center;padding:8px 0;font-size:14px}
 .line:has(.status:not([hidden])) .readout{display:none!important}
 .readout{display:flex;gap:16px;width:100%;color:var(--gt-soft);font-variant-numeric:tabular-nums}
 .readout[hidden]{display:flex!important;visibility:hidden}
 .readout b{font-weight:500;color:var(--gt-ink)}
 .readout .t{margin-left:auto}
-.fence{padding:0 0 8px;font-size:14px;font-weight:500;color:var(--gt-soft);overflow-wrap:anywhere}
-.fence.ok{color:var(--gt-ok)}.fence.warn{color:var(--gt-warn)}.fence.bad{color:var(--gt-bad)}
+.fence{display:flex;align-items:center;gap:12px;padding:0 0 12px;font-size:15px;line-height:1.35;font-weight:500;overflow-wrap:anywhere}
+.fence.ok{color:var(--gt-ok)}.fence.bad{color:var(--gt-bad)}
+.radar{flex:none;width:64px;height:64px;border:2px solid var(--gt-line);border-radius:8px}
+.radar circle{vector-effect:non-scaling-stroke}
+.radar .area{fill:var(--gt-accent);fill-opacity:.35;stroke:var(--gt-ink);stroke-width:2}
+.radar .path{stroke:var(--gt-soft);stroke-width:1.5;stroke-dasharray:2 2}
+.radar .you{fill:#f6b72c;stroke:var(--gt-bg);stroke-width:1.5}
 .status{color:var(--gt-ink)}
 .status.bad{color:var(--gt-bad)}
-.introbar{padding:6px 0 4px}
+@container (min-width:800px){
+.intro{top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:56px;max-width:1080px;margin:0 auto}
+.intro h2{grid-area:2/1}.intro p{grid-area:3/1}
+.sample{grid-area:1/2/5/3;align-self:center;width:calc(100% - 6px);max-width:460px;margin:0}
+.sample svg{width:150px}.sample div{font-size:16px;padding:20px}.sample b{font-size:20px}
+}
+.introbar{padding:6px 0 8px}
 .controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0 4px}
 .controls .l{justify-self:start}.controls .shutter{grid-column:2}.controls .r{grid-column:3;justify-self:end}
-.side{width:50px;height:50px;display:grid;place-items:center;border-radius:50%;background:#262420;color:var(--gt-ink);cursor:pointer}
-.side:active{background:#302d29}
-.shutter{width:72px;height:72px;border-radius:50%;border:3px solid var(--gt-ink);padding:4px}
-.shutter span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gt-ink);color:var(--gt-chrome);font:600 17px/1 var(--gt-font);font-variant-numeric:tabular-nums;transition:transform .1s ease-out,border-radius .15s ease-out,background-color .15s}
-.shutter.timed{border-color:var(--gt-accent)}
+.side{width:50px;height:50px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--gt-ink);color:var(--gt-ink);cursor:pointer}
+.side:active{background:var(--gt-ink);color:var(--gt-chrome)}
+.shutter{width:76px;height:76px;border-radius:50%;background:var(--gt-ink);padding:6px}
+.shutter span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gt-ink);border:3px solid var(--gt-chrome);color:var(--gt-chrome);font:600 19px/1 var(--gt-font);font-variant-numeric:tabular-nums;transition:transform .1s ease-out,border-radius .15s ease-out,background-color .15s}
 .shutter.counting span{font-size:0}
 .shutter:active span{transform:scale(.92)}
 .shutter.counting span{background:var(--gt-bad);border-radius:6px;transform:scale(.5)}
-.btn{min-height:48px;padding:0 18px;border-radius:4px;font-weight:600}
-.btn.main{width:100%;background:var(--gt-accent);color:var(--gt-accent-ink)}
-.actions{display:flex;align-items:center;gap:4px;padding:6px 0 4px}
+.btn{min-height:48px;padding:0 18px;border-radius:8px;border:2px solid transparent;font-weight:600}
+.btn.main,.actions .save{background:var(--gt-accent);color:var(--gt-accent-ink);border-color:var(--gt-ink);box-shadow:4px 4px 0 var(--gt-ink);transition:transform .08s,box-shadow .08s}
+.btn.main:active,.actions .save:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--gt-ink)}
+.btn.main{display:block;width:calc(100% - 4px);max-width:460px;margin:0 auto}
+.actions{display:flex;align-items:center;gap:4px;padding:6px 4px 8px 0}
 .actions .btn{padding:0 12px;color:var(--gt-ink);font-weight:500}
-.actions .save{margin-left:auto;padding:0 22px;background:var(--gt-accent);color:var(--gt-accent-ink);font-weight:600}
-.actions [aria-expanded=true]{color:var(--gt-accent)}
+.actions .save{margin-left:auto;padding:0 26px;font-weight:600}
+.actions [aria-expanded=true]{background:var(--gt-ink);color:var(--gt-chrome)}
 .dial{padding:2px 0 10px;border-bottom:1px solid var(--gt-line);margin-bottom:6px}
 .dialhead{display:flex;align-items:baseline;gap:10px;padding:4px 0 6px}
 .dialhead span{color:var(--gt-soft);font-size:14px}
-.dialhead output{font:600 22px/1 var(--gt-font);font-variant-numeric:tabular-nums;color:var(--gt-ink)}
-.dialhead output.on{color:var(--gt-accent)}
-.dialhead button{margin-left:auto;min-height:40px;padding:0 4px 0 12px;color:var(--gt-accent);font-weight:600}
+.dialhead output{font:var(--gt-title-weight,600) 28px/1 var(--gt-font-display);font-variant-numeric:tabular-nums;color:var(--gt-ink)}
+.dialhead button{margin-left:auto;min-height:40px;padding:0 4px 0 12px;color:var(--gt-ink);font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .ruler{position:relative;height:64px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x;cursor:grab;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
 .ruler::-webkit-scrollbar{display:none}
 .ruler:focus-visible{outline:none}
-.dial:focus-within .needle{box-shadow:0 0 0 2px var(--gt-chrome),0 0 0 3px var(--gt-accent)}
+.dial:focus-within .needle{box-shadow:0 0 0 2px var(--gt-chrome),0 0 0 4px var(--gt-ink)}
 .track{display:flex;width:max-content;height:100%}
 .tick{flex:none;width:14px;height:100%;position:relative;scroll-snap-align:center}
-.tick::before{content:"";position:absolute;left:6px;top:4px;width:2px;height:10px;background:#5a5650;border-radius:1px}
+.tick::before{content:"";position:absolute;left:6px;top:4px;width:2px;height:10px;background:var(--gt-soft);border-radius:1px}
 .tick.major::before{height:20px;background:var(--gt-ink)}
 .tick b{position:absolute;top:30px;left:7px;transform:translateX(-50%);font-weight:500;font-size:13px;color:var(--gt-soft);font-variant-numeric:tabular-nums}
 .dialwrap{position:relative}
-.needle{position:absolute;left:50%;top:0;width:3px;height:26px;margin-left:-1.5px;background:var(--gt-accent);border-radius:2px;pointer-events:none;z-index:1}
+.needle{position:absolute;left:50%;top:0;width:3px;height:26px;margin-left:-1.5px;background:var(--gt-warn);border-radius:2px;pointer-events:none;z-index:1}
 .details{max-height:38vh;overflow:auto;border-bottom:1px solid var(--gt-line);padding:4px 0 12px}
 dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:8px 0 0;font-size:14px}
 dt{color:var(--gt-soft)}dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-@media (prefers-reduced-motion:reduce){.flash.go,.busy::after{animation:none}.shutter span{transition:none}}
+@media (prefers-reduced-motion:reduce){.flash.go,.busy::after{animation:none}.shutter span,.btn{transition:none}}
 `;
 
 const TEMPLATE = `
@@ -131,8 +148,12 @@ const TEMPLATE = `
   <div class="count" id="count" aria-live="assertive" hidden></div>
   <div class="busy" id="busy" hidden><span id="busyText" hidden></span></div>
   <div class="intro" id="intro" part="intro">
-    <h2 id="introTitle">Photos that record where and when they were taken.</h2>
-    <p id="introNote">Each picture gets the address, a small map, coordinates and the time printed on it, and the same details saved in the file. Your browser will ask for the camera and your location.</p>
+    <div class="sample" aria-hidden="true">
+      <svg viewBox="0 0 96 96" preserveAspectRatio="xMidYMid slice"><path fill="#dfe4ea" d="M0 0h96v96H0z"/><path fill="#a9cfe0" d="M0 68c26-14 44 10 96-8v36H0z"/><path fill="#c7dfbd" d="M56 8h30v26H56z"/><path stroke="#fff" stroke-width="7" d="M0 46h96M34 0v96"/><path stroke="#fff" stroke-width="3" d="M70 46v50M0 18h34"/><circle cx="48" cy="48" r="29" fill="#2453dc" fill-opacity=".2" stroke="#2453dc" stroke-width="3"/><path fill="#2453dc" stroke="#fff" stroke-width="3" d="M48 57s12-11 12-21a12 12 0 1 0-24 0c0 10 12 21 12 21z"/><circle cx="48" cy="36" r="4.5" fill="#fff"/></svg>
+      <div><b>Mumbai, Maharashtra, India</b><span>Apollo Bandar, Colaba 400001</span><span>18.92198°, 72.83465°</span><span>Inside Gateway site</span></div>
+    </div>
+    <h2 id="introTitle">Photos that show where they were taken</h2>
+    <p id="introNote">The address, a small map, the coordinates and the time are printed on each picture and saved in the file. Your browser will ask for the camera and your location.</p>
   </div>
 </div>
 <div class="panel" part="panel">
@@ -140,7 +161,7 @@ const TEMPLATE = `
     <div class="readout" id="live" aria-hidden="true" hidden></div>
     <div class="status" id="toast" part="status" role="alert" hidden></div>
   </div>
-  <div class="fence" id="fence" part="fence" role="status" hidden></div>
+  <div class="fence" id="fence" part="fence" role="status" hidden><svg class="radar" id="radar" viewBox="0 0 52 52" aria-hidden="true"></svg><span id="fenceText"></span></div>
   <div class="dial" id="dial" part="timer-dial" hidden>
     <div class="dialhead"><span>Self-timer</span><output id="dialVal">Off</output><button id="dialDone">Done</button></div>
     <div class="dialwrap"><div class="needle"></div>
@@ -356,7 +377,21 @@ export class GeoTaggerElement extends Base {
     const allowed = k.inside || k.distance <= o.fenceTolerance;
     const text = describeFence(k) + (o.fenceMode === 'require' && !allowed ? '. Move inside to take a photo.' : '');
     el.className = 'fence ' + (allowed ? 'ok' : o.fenceMode === 'require' ? 'bad' : 'warn');
-    if (el.textContent !== text) el.textContent = text; // unchanged text isn't read out again
+    const label = this.$('fenceText');
+    if (label.textContent !== text) label.textContent = text; // unchanged text isn't read out again
+    this._drawRadar(k, p.coords);
+  }
+
+  // A small plan of the fence and where you are from it, north at the top. The fence keeps its size;
+  // further away than about twice its radius, you are drawn at the rim.
+  _drawRadar(k, c) {
+    const svg = this.$('radar'), f = normalizeFences(this.tagger.options.fences).find(x => x.id === k.id && x.name === k.name);
+    const round = f && f.radius > 0 && isFinite(f.lat);
+    svg.toggleAttribute('hidden', !round);
+    if (!round) return;
+    const far = distanceMetres(f.lat, f.lon, c.latitude, c.longitude) / f.radius, a = bearingDegrees(f.lat, f.lon, c.latitude, c.longitude) * Math.PI / 180;
+    const r = 11, d = Math.min(21, far * r), x = 26 + Math.sin(a) * d, y = 26 - Math.cos(a) * d;
+    svg.innerHTML = `<circle class="area" cx="26" cy="26" r="${r}"/>${d > r ? `<path class="path" d="M26 26L${x.toFixed(1)} ${y.toFixed(1)}"/>` : ''}<circle class="you" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>`;
   }
 
   _updateShutter() { if (!this.countdown) this.$('shoot').disabled = !(this.camera.active && this.location.last); }

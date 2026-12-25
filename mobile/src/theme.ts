@@ -1,25 +1,25 @@
 import { useColorScheme } from 'react-native';
 
-// The same design as Pathikreet's GitHub profile and portfolio:
-// - Two surfaces, paper and ink, and one accent, ember. Text on ember is always ink.
-// - Cards have a 2 px outline and a hard offset shadow. No blur, gradients or glass.
-// - Instrument Serif for headings, Geist for text, Geist Mono in spaced capitals for labels.
-export const ink = '#0d0c0b', paper = '#ede6da', ember = '#e8572a', herb = '#3f8a63';
+// The shapes come from the owner's GitHub profile and portfolio: 2 px outlines, hard offset shadows,
+// Instrument Serif for names and Geist for everything else. The colours come from wayfinding signs:
+// cobalt is an area or an action, amber is you, and nothing else is coloured.
+export const ink = '#0c0f17', paper = '#eff2f6', cobalt = '#2453dc', amber = '#f6b72c';
 
 const light = {
-  dark: false, bg: '#f3eee6', card: '#fbf8f2', inset: '#ffffff', line: '#d8cdbd', edge: '#1a1714',
-  text: '#1a1714', muted: '#6b6259', emberText: '#b13e17', danger: '#a3231a'
+  dark: false, bg: '#eff2f6', card: '#fcfdff', line: '#ccd2db', edge: '#10141d',
+  text: '#10141d', muted: '#555c69', accent: '#2453dc', danger: '#b3261e', ok: '#1f7a4d'
 };
 const dark: typeof light = {
-  dark: true, bg: '#0d0c0b', card: '#161412', inset: '#0d0c0b', line: '#2c2824', edge: '#ede6da',
-  text: '#ede6da', muted: '#a0968b', emberText: '#ff7a4d', danger: '#ff8a7a'
+  dark: true, bg: '#0c0f17', card: '#171b25', line: '#333a48', edge: '#e6eaf1',
+  text: '#eff2f6', muted: '#a2aab8', accent: '#8ea9ff', danger: '#ff9187', ok: '#6fcf9b'
 };
 export type Theme = typeof light;
 export const useTheme = () => (useColorScheme() === 'dark' ? dark : light);
 
 /** Each weight is its own font file, so never combine these with fontWeight. */
-export const fonts = {
-  display: 'InstrumentSerif', displayItalic: 'InstrumentSerifItalic', text: 'Geist', medium: 'GeistMedium', mono: 'GeistMono', monoMedium: 'GeistMonoMedium'
-};
+export const fonts = { display: 'InstrumentSerif', text: 'Geist', medium: 'GeistMedium' };
 
 export const hardShadow = (size: number, color: string) => `${size}px ${size}px 0px ${color}`;
+
+/** iOS draws its tab bar over the screen. Leave this much room above the safe area. */
+export const TAB_BAR = process.env.EXPO_OS === 'ios' ? 52 : 0;

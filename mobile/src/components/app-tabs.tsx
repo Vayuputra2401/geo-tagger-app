@@ -1,12 +1,12 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { ember, fonts, useTheme } from '@/theme';
+import { cobalt, fonts, useTheme } from '@/theme';
 
 export function AppTabs() {
   const t = useTheme();
   return (
     <NativeTabs
-      backgroundColor={t.bg} indicatorColor={ember} rippleColor={t.line} tintColor={t.emberText}
-      iconColor={{ default: t.muted, selected: process.env.EXPO_OS === 'android' ? '#0d0c0b' : t.emberText }}
+      backgroundColor={t.bg} indicatorColor={cobalt} rippleColor={t.line} tintColor={t.accent}
+      iconColor={{ default: t.muted, selected: process.env.EXPO_OS === 'android' ? '#fcfdff' : t.accent }}
       labelStyle={{ default: { color: t.muted, fontFamily: fonts.medium }, selected: { color: t.text, fontFamily: fonts.medium } }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Camera</NativeTabs.Trigger.Label>

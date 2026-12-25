@@ -15,6 +15,19 @@ export function toWorld(lat: number, lon: number): World {
   return { x: (lon + 180) / 360, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 };
 }
 
+export function fromWorld({ x, y }: World): { lat: number; lon: number } {
+  const lon = (((x % 1) + 1) % 1) * 360 - 180;
+  return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI, lon };
+}
+
+/** A distance on the ground as a share of the world's width, at this latitude. */
+export const metresToWorld = (metres: number, lat: number) => metres / (40_075_017 * Math.cos(lat * Math.PI / 180));
+
+/** The zoom at which a circle fills most of a view. */
+export function zoomFor(radius: number, lat: number, width: number, height: number) {
+  return Math.max(1, Math.min(MAX_ZOOM, Math.log2(Math.max(1, Math.min(width, height)) * 0.36 / TILE / metresToWorld(radius, lat))));
+}
+
 /** The tiles that cover a width x height view centred on `centre`, with where to put each one. */
 export function tilesFor(centre: World, zoom: number, width: number, height: number): Tile[] {
   const n = 2 ** zoom, x0 = centre.x * n * TILE - width / 2, y0 = centre.y * n * TILE - height / 2, out: Tile[] = [];

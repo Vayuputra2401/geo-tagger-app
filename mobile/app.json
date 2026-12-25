@@ -15,7 +15,7 @@
     "android": {
       "package": "io.github.vayuputra2401.terrastamp",
       "adaptiveIcon": {
-        "backgroundColor": "#0d0c0b",
+        "backgroundColor": "#2453dc",
         "foregroundImage": "./assets/android-foreground.png",
         "monochromeImage": "./assets/android-monochrome.png"
       },
@@ -34,7 +34,7 @@
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
-      ["expo-splash-screen", { "backgroundColor": "#0d0c0b", "image": "./assets/splash.png", "imageWidth": 160 }],
+      ["expo-splash-screen", { "backgroundColor": "#2453dc", "image": "./assets/splash.png", "imageWidth": 160 }],
       ["expo-camera", {
         "cameraPermission": "Terrastamp uses the camera to take the photos you stamp.",
         "microphonePermission": false,

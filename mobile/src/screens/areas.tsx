@@ -1,59 +1,86 @@
-import { randomUUID } from 'expo-crypto';
 import { useForegroundPermissions } from 'expo-location';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Body, Button, ChoiceRow, Heading, InputRow, Section } from '@/components/ui';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AreaCircle, Map, You, type Cam } from '@/components/map';
+import { Body, Button, Heading, Icon, Rows, SwitchRow } from '@/components/ui';
 import { useVerifiedLocation } from '@/hooks/use-verified-location';
 import { updateSettings, useSettings } from '@/state/settings';
-import { useTheme } from '@/theme';
-import { confirmDelete } from '@/utils/dialogs';
-import { checkFences, formatDistance } from '@/utils/terrastamp';
+import { fonts, TAB_BAR, useTheme } from '@/theme';
+import { whereIs } from '@/utils/areas';
+import { formatDistance } from '@/utils/terrastamp';
+import { fit, metresToWorld, toWorld } from '@/utils/tiles';
 
 export function AreasScreen() {
-  const t = useTheme(), { fences, fenceMode, maxAccuracy } = useSettings();
-  const [permission, ask] = useForegroundPermissions();
-  const granted = !!permission?.granted;
-  const status = useVerifiedLocation(useIsFocused() && granted, maxAccuracy);
-  const [name, setName] = useState('');
-  const [radius, setRadius] = useState(100);
+  const t = useTheme(), insets = useSafeAreaInsets(), { fences, fenceMode, maxAccuracy, offline } = useSettings();
+  const [permission] = useForegroundPermissions();
+  const status = useVerifiedLocation(useIsFocused() && !!permission?.granted, maxAccuracy), here = status.fix;
+  const [moved, setMoved] = useState<Cam | null>(null);
 
-  function add() {
-    if (!status.ok) return;
-    updateSettings({ fences: [...fences, { id: randomUUID(), name: name.trim(), lat: status.fix.lat, lon: status.fix.lon, radius }] });
-    setName('');
-  }
+  // Show every area whole. With none yet, show where you are.
+  const home = (w: number, h: number): Cam => {
+    const corners = fences.flatMap(f => { const c = toWorld(f.lat, f.lon), r = metresToWorld(f.radius, f.lat); return [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }]; });
+    if (corners.length) return fit(corners, w, h, 40);
+    return here ? { centre: toWorld(here.lat, here.lon), zoom: 16 } : { centre: { x: 0.5, y: 0.42 }, zoom: 1.5 };
+  };
+  const add = () => router.push('/area/new');
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-      style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 34 }}>
-      <Heading size={34} accent="the photo counts.">Say where </Heading>
-      <Section no="01" title="The rule" footer="Each stamp says whether the photo was taken inside or outside the nearest area. Areas never change the position on a photo.">
-        <ChoiceRow label="Photos outside your areas" value={fenceMode} onChange={v => updateSettings({ fenceMode: v })} options={[['record', 'Allow'], ['require', 'Refuse']]} />
-      </Section>
-      <Section no="02" title="Add an area where you are now" pop footer={!granted ? 'Location access is off.' : status.ok ? `Position checked, accurate to ${Math.round(status.fix.acc)} m.` : status.message}>
-        <InputRow label="Name" value={name} onChangeText={setName} placeholder="For example, Warehouse" maxLength={40} returnKeyType="done" />
-        <ChoiceRow label="Distance from the centre" value={radius} onChange={setRadius} options={[[50, '50 m'], [100, '100 m'], [250, '250 m'], [500, '500 m'], [1000, '1 km']]} />
-        <View style={{ padding: 16 }}>
-          {granted ? <Button kind="main" label="Add area" disabled={!status.ok || !name.trim()} onPress={add} /> : <Button kind="main" label="Continue" onPress={ask} />}
-        </View>
-      </Section>
-      {fences.length ? (
-        <Section no="03" title="Your areas">
-          {fences.map(f => {
-            const c = status.ok ? checkFences([f], status.fix.lat, status.fix.lon, status.fix.acc) : null;
-            return (
-              <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Heading accessibilityRole="text" size={24}>{f.name}</Heading>
-                  <Body muted size={14}>{formatDistance(f.radius)} around the centre{c ? (c.inside ? ', you are inside' : `, ${formatDistance(c.distance)} away`) : ''}</Body>
-                </View>
-                <Button kind="danger" label="Delete" onPress={() => confirmDelete(`Delete ${f.name}?`, 'Photos you already took keep their stamp.', () => updateSettings({ fences: fences.filter(x => x.id !== f.id) }))} />
-              </View>
-            );
-          })}
-        </Section>
-      ) : null}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ flex: 1, minHeight: 200, borderTopWidth: 2, borderColor: t.edge }}>
+        <Map cam={moved ?? home} onCam={setMoved} offline={offline} onLocate={here ? () => setMoved({ centre: toWorld(here.lat, here.lon), zoom: 16 }) : undefined}>
+          {v => (
+            <>
+              {fences.map(f => <AreaCircle key={f.id} view={v} {...f} inside={status.ok && whereIs(f, status.fix).inside} />)}
+              {here ? <You view={v} {...here} /> : null}
+              {fences.map(f => {
+                const { left, top } = v.at(toWorld(f.lat, f.lon)), up = metresToWorld(f.radius, f.lat) * v.scale;
+                return (
+                  <View key={f.id} style={{ pointerEvents: 'box-none', position: 'absolute', left: left - 90, top: top - up - 17, width: 180, alignItems: 'center' }}>
+                    <Pressable importantForAccessibility="no" aria-hidden tabIndex={-1} hitSlop={8} onPress={() => router.push(`/area/${f.id}`)} style={{ borderWidth: 2, borderColor: t.edge, borderRadius: 6, backgroundColor: t.card, paddingHorizontal: 8, paddingVertical: 4 }}>
+                      <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 14, color: t.text }}>{f.name}</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </Map>
+      </View>
+      <View style={{ maxHeight: '58%', borderTopWidth: 2, borderColor: t.edge, backgroundColor: t.card, paddingBottom: TAB_BAR ? insets.bottom + TAB_BAR : 0 }}>
+        {fences.length ? (
+          <>
+            <ScrollView style={{ flexGrow: 0 }}>
+              <Rows>
+                {fences.map(f => {
+                  const where = status.ok ? whereIs(f, status.fix) : null;
+                  return (
+                    <Pressable key={f.id} accessibilityRole="button" onPress={() => router.push(`/area/${f.id}`)}
+                      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: pressed ? t.bg : 'transparent' })}>
+                      <View style={{ flex: 1 }}>
+                        <Heading accessibilityRole="text" size={23} numberOfLines={1}>{f.name}</Heading>
+                        <Body size={15} muted={!where?.inside} medium={where?.inside} style={where?.inside ? { color: t.ok } : null}>{where ? where.text : status.ok ? '' : status.message}</Body>
+                      </View>
+                      <Body muted size={15}>{formatDistance(f.radius)}</Body>
+                      <Icon name="next" color={t.muted} size={20} />
+                    </Pressable>
+                  );
+                })}
+              </Rows>
+            </ScrollView>
+            <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+              <SwitchRow label="Only take photos inside an area" value={fenceMode === 'require'} onChange={on => updateSettings({ fenceMode: on ? 'require' : 'record' })} />
+            </View>
+          </>
+        ) : (
+          <View style={{ padding: 16, paddingBottom: 4, gap: 6 }}>
+            <Heading size={28}>Mark the places you work</Heading>
+            <Body muted>Each stamp then says whether the photo was taken inside or outside. You can also stop photos from being taken anywhere else.</Body>
+          </View>
+        )}
+        <View style={{ padding: 16, paddingTop: fences.length ? 4 : 12 }}><Button kind="main" label="Add area" onPress={add} /></View>
+      </View>
+    </View>
   );
 }

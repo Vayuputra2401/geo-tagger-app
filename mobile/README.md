@@ -52,4 +52,4 @@ npx eas-cli@latest submit -p android                       # upload the first An
 
 ## Design
 
-The look follows the owner's GitHub profile README and portfolio: paper and ink surfaces with one ember accent, 2 px outlines on hard offset shadows, Instrument Serif headings, Geist text and Geist Mono labels. Colours and fonts are in `src/theme.ts`, and the shared parts are in `src/components/ui.tsx`. The fonts are bundled with the app and are under the SIL Open Font License.
+The shapes follow the owner's GitHub profile README and portfolio: 2 px outlines, hard offset shadows under anything you can press, Instrument Serif for headings and place names, and Geist for the rest. The colours come from wayfinding signs, based on the MIT-licensed Wayfind theme in [Hallmark](https://github.com/Nutlope/hallmark): cool grey and blue-black, cobalt for areas and actions, amber for your position. Colours and fonts are in `src/theme.ts`, and the shared parts are in `src/components/ui.tsx`. The fonts are bundled with the app and are under the SIL Open Font License.

@@ -144,6 +144,7 @@ Restyle the camera and the stamp with CSS, no fork needed. Set these custom prop
 | `--gt-ink`, `--gt-soft`, `--gt-line` | Main text, secondary text, divider lines. |
 | `--gt-ok`, `--gt-warn`, `--gt-bad` | GPS quality colours and error text. |
 | `--gt-font`, `--gt-radius` | The camera's typeface and the element's corner radius. |
+| `--gt-font-display`, `--gt-title-weight` | Typeface and weight of the camera's large text, such as the first screen's heading. |
 | `--gt-stamp-panel` | Background of the stamp's text panel, any CSS colour (use `rgba` for see-through). |
 | `--gt-stamp-ink`, `--gt-stamp-muted` | Stamp text, and caption lines and divider. |
 | `--gt-stamp-badge` | Colour of the small badge on the stamp. |

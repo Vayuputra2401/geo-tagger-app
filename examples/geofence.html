@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geofence, track and export example</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px} geo-tagger{height:70vh} button{font:inherit;padding:10px 16px;margin:8px 8px 8px 0} #log{padding-left:20px}</style>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>body{font:16px/1.5 Geist,system-ui,sans-serif;color:#10141d;background:#eff2f6;max-width:640px;margin:0 auto;padding:20px 16px 48px}h1{font:400 40px/1.1 "Instrument Serif",Georgia,serif;margin:16px 0}geo-tagger{height:70vh;border:2px solid #10141d;--gt-radius:8px;--gt-font-display:"Instrument Serif",Georgia,serif;--gt-title-weight:400;margin:12px 0;border-radius:10px}button{font:inherit;font-weight:500;color:inherit;background:#fcfdff;border:2px solid #10141d;border-radius:8px;box-shadow:3px 3px 0 #10141d;padding:9px 16px;margin:8px 12px 8px 0;cursor:pointer}button:active{transform:translate(3px,3px);box-shadow:none}button:focus-visible{outline:3px solid #2453dc;outline-offset:2px}#log{padding-left:20px}</style>
 </head>
 <body>
 <h1>Photos only on site</h1>
 <p>Press <b>Fence off this spot</b> to draw a 50 m circle around where you are now. The camera then refuses photos taken outside it. Your route is recorded while this page is open, and you can export it with the photos.</p>
-<button id="here">Fence off this spot</button>
+<button id="here" style="background:#2453dc;color:#fff">Fence off this spot</button>
 <geo-tagger fence-mode="require" fence-dwell="60" max-accuracy="100" coord-format="decimal,plus" hash no-upload></geo-tagger>
 <p id="track">No route yet.</p>
 <div><button data-as="geojson">GeoJSON</button><button data-as="csv">CSV</button><button data-as="gpx">GPX</button><button data-as="kml">KML</button></div>

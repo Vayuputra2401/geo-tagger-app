@@ -76,38 +76,47 @@ export async function loadMap(lat, lon, opts = {}) {
   catch (e) { return null; }
 }
 
-/** Draw a fetched map with a red pin on the exact position and the attribution. */
-export function drawMapImage(g, x, y, s, map, font = 'system-ui, sans-serif') {
-  g.save(); roundRect(g, x, y, s, s, s * 0.06); g.clip(); g.drawImage(map, x, y, s, s); g.restore();
-  g.save(); roundRect(g, x, y, s, s, s * 0.06); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(2, s / 90); g.stroke(); g.restore();
+/** Draw a fetched map with a pin on the exact position and the attribution. */
+export function drawMapImage(g, x, y, s, map, font = 'system-ui, sans-serif', inCard = null) {
+  // In the stamp's card the map is as tall as the card, and its middle part shows.
+  const tall = inCard ? Math.max(s, inCard.height) : s;
+  if (inCard) g.drawImage(map, x - (tall - s) / 2, y - (tall - s) / 2, tall, tall);
+  else { g.save(); roundRect(g, x, y, s, s, s * 0.06); g.clip(); g.drawImage(map, x, y, s, s); g.restore(); }
   if (map.drawsPin) return;
-  drawPin(g, x + s / 2, y + s / 2, s * 0.075, '#ea4335', '#a50e0e');
+  drawPin(g, x + s / 2, y + s / 2, s * 0.08, PIN, '#fff');
   if (map.attribution) {
-    const fs = Math.round(s * 0.05); g.font = `500 ${fs}px ${font}`;
+    const fs = Math.round(s * 0.05), bottom = y + (s + tall) / 2; g.font = `500 ${fs}px ${font}`;
     const t = map.attribution, w = g.measureText(t).width;
-    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(x + s - w - fs * 0.9, y + s - fs * 1.5, w + fs * 0.6, fs * 1.3);
-    g.fillStyle = '#333'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, x + s - w - fs * 0.6, y + s - fs * 0.85);
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x + s - w - fs * 0.9, bottom - fs * 1.5, w + fs * 0.6, fs * 1.3);
+    g.fillStyle = '#333'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, x + s - w - fs * 0.6, bottom - fs * 0.85);
   }
 }
 
+const PIN = '#2453dc';
+
+// The white edge keeps the pin readable on any map, satellite pictures included.
 function drawPin(g, cx, cy, pr, body, dot) {
   g.save();
-  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = pr * 0.4; g.shadowOffsetY = pr * 0.13;
-  g.fillStyle = body; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, cy); g.closePath(); g.fill();
-  g.shadowColor = 'transparent';
+  g.fillStyle = body; g.strokeStyle = '#fff'; g.lineWidth = pr * 0.44; g.lineJoin = 'round';
+  g.beginPath(); g.arc(cx, cy - pr * 1.45, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, cy); g.closePath(); g.stroke(); g.fill();
   g.fillStyle = dot; g.beginPath(); g.arc(cx, cy - pr * 1.45, pr * 0.36, 0, 7); g.fill();
   g.restore();
 }
 
 /** A simple offline map: nearby post offices from India Post data, a pin and a 1 km scale bar. */
-export function drawOfflineMap(g, x, y, s, near = [], font = 'system-ui, sans-serif') {
-  g.save(); roundRect(g, x, y, s, s, s * 0.06); g.clip();
-  g.fillStyle = '#e8eee4'; g.fillRect(x, y, s, s);
-  g.strokeStyle = 'rgba(80,100,80,.18)'; g.lineWidth = Math.max(1, s / 200);
-  for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + s * i / 6, y); g.lineTo(x + s * i / 6, y + s); g.moveTo(x, y + s * i / 6); g.lineTo(x + s, y + s * i / 6); g.stroke(); }
+export function drawOfflineMap(g, x, y, s, near = [], font = 'system-ui, sans-serif', inCard = null) {
+  const over = inCard ? Math.max(0, inCard.height - s) / 2 : 0; // how far the card reaches above and below
+  g.save(); if (!inCard) { roundRect(g, x, y, s, s, s * 0.06); g.clip(); }
+  g.fillStyle = '#e3e8ee'; g.fillRect(x, y - over, s, s + over * 2);
+  g.strokeStyle = 'rgba(40,56,84,.14)'; g.lineWidth = Math.max(1, s / 200);
+  const more = Math.floor(over / s * 6);
+  g.beginPath();
+  for (let i = 1; i < 6; i++) { g.moveTo(x + s * i / 6, y - over); g.lineTo(x + s * i / 6, y + s + over); }
+  for (let i = over ? -more : 1; i <= (over ? 6 + more : 5); i++) { g.moveTo(x, y + s * i / 6); g.lineTo(x + s, y + s * i / 6); }
+  g.stroke();
   const R = 3, sc = (s * 0.46) / R, cx = x + s / 2, cy = y + s / 2;
   const pts = near.filter(n => n.km <= R);
-  g.fillStyle = '#0b4f8a';
+  g.fillStyle = '#4a5872';
   pts.forEach(n => { g.beginPath(); g.arc(cx + n.dx * sc, cy - n.dy * sc, s * 0.018, 0, 7); g.fill(); });
   g.font = `600 ${Math.round(s * 0.062)}px ${font}`; g.textBaseline = 'middle';
   const placed = [];
@@ -121,7 +130,7 @@ export function drawOfflineMap(g, x, y, s, near = [], font = 'system-ui, sans-se
     g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(box[0] - 3, box[1], w + 6, box[3]);
     g.fillStyle = '#1d2a3a'; g.fillText(n.name, lx, py);
   });
-  drawPin(g, cx, cy, s * 0.07, '#c1121f', '#fff');
+  drawPin(g, cx, cy, s * 0.08, PIN, '#fff');
   if (pts.length) {
     const bl = sc, bx = x + s * 0.06, by = y + s * 0.9;
     g.strokeStyle = '#1d2a3a'; g.lineWidth = Math.max(2, s / 120);

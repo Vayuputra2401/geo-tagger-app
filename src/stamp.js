@@ -7,7 +7,7 @@ import { describeFence } from './geofence.js';
 import { formatWhen, fileNameFor } from './time.js';
 import { buildExif, insertExif } from './exif.js';
 
-export const DEFAULT_BRANDING = { show: true, label: 'Geo Tagger', footer: 'Captured with Geo Tagger', color: '#16a34a' };
+export const DEFAULT_BRANDING = { show: true, label: 'Geo Tagger', footer: 'Captured with Geo Tagger', color: '#2453dc' };
 
 function wrap(g, text, maxW) {
   const words = text.split(' '), lines = []; let cur = '';
@@ -23,25 +23,25 @@ function indiaFlag(g, x, y, h) {
   g.strokeStyle = '#000080'; g.lineWidth = Math.max(1, h / 18); g.beginPath(); g.arc(x + w / 2, y + h / 2, h / 7, 0, 7); g.stroke();
 }
 
-function badge(g, right, bottom, U, label, color, font) {
-  const h = 46 * U, fs = 22 * U;
-  g.font = `500 ${Math.round(fs)}px ${font}`;
-  const tw = g.measureText(label).width, r = 15 * U, w = 14 * U + r * 2 + 10 * U + tw + 16 * U;
-  const x = right - w, y = bottom - h;
-  g.fillStyle = 'rgba(0,0,0,.58)'; roundRect(g, x, y, w, h, 10 * U); g.fill();
-  const cx = x + 14 * U + r, cy = y + h / 2;
-  g.fillStyle = color; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  const pr = r * 0.42, py = cy - r * 0.12;
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, py, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, py + pr * 1.75); g.closePath(); g.fill();
-  g.fillStyle = color; g.beginPath(); g.arc(cx, py, pr * 0.42, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1, 1.6 * U);
-  g.beginPath(); g.ellipse(cx, py + pr * 1.75, r * 0.55, r * 0.17, 0, 0, 7); g.stroke();
-  g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillText(label, cx + r + 10 * U, cy + U);
+// A tab on the edge of the panel: the maker's pin and name.
+function badge(g, right, edge, U, label, brand, font, st, below) {
+  const h = 46 * U, r = 14 * U;
+  g.font = `500 ${Math.round(21 * U)}px ${font}`;
+  const w = 16 * U + r * 2 + 9 * U + g.measureText(label).width + 20 * U, x = right - w, y = below ? edge : edge - h, R = 12 * U;
+  g.fillStyle = st.panel; g.beginPath();
+  if (below) { g.moveTo(x, y); g.lineTo(right, y); g.lineTo(right, y + h - R); g.arcTo(right, y + h, right - R, y + h, R); g.lineTo(x + R, y + h); g.arcTo(x, y + h, x, y + h - R, R); }
+  else { g.moveTo(x, y + h); g.lineTo(x, y + R); g.arcTo(x, y, x + R, y, R); g.lineTo(right - R, y); g.arcTo(right, y, right, y + R, R); g.lineTo(right, y + h); }
+  g.closePath(); g.fill();
+  const cx = x + 16 * U + r, cy = y + h / 2, pr = r * 0.44;
+  g.fillStyle = brand.color; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy - pr * 0.4, pr, Math.PI * 0.82, Math.PI * 0.18); g.lineTo(cx, cy + pr * 1.4); g.closePath(); g.fill();
+  g.fillStyle = brand.color; g.beginPath(); g.arc(cx, cy - pr * 0.4, pr * 0.42, 0, 7); g.fill();
+  g.fillStyle = st.ink; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(label, cx + r + 9 * U, cy + U);
 }
 
 export const STAMP_FIELDS = ['caption', 'title', 'address', 'coords', 'accuracy', 'fence', 'time', 'note', 'map', 'branding'];
-export const DEFAULT_STAMP_STYLE = { panel: 'rgba(0,0,0,.55)', ink: '#ffffff', muted: '#d6dde8', scale: 1, position: 'bottom' };
+export const DEFAULT_STAMP_STYLE = { panel: 'rgba(12,15,23,.8)', ink: '#ffffff', muted: '#c3cad6', scale: 1, position: 'bottom' };
 
 /**
  * Draw the stamp onto a copy of the photo. Returns a canvas.
@@ -65,7 +65,7 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
   const g = cv.getContext('2d');
   g.drawImage(bitmap, 0, 0);
   const scale = Math.min(2, Math.max(0.5, +st.scale || 1));
-  const U = Math.min(W, H) / 1000 * scale, padX = 34 * U, padB = 34 * U, gap = 20 * U, ip = 26 * U;
+  const U = Math.min(W, H) / 1000 * scale, padX = 30 * U, padB = 30 * U, ip = 28 * U;
   const F = (w, px) => `${w} ${Math.round(px * U)}px ${font}`;
   const nb = t => t.replace(/ /g, '\u00a0');
   const lines = [];
@@ -77,8 +77,12 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
     lines.push({ rule: true });
   }
   const title = place && place.desc && place.desc.title ? place.desc.title : 'Location';
-  if (on.has('title')) lines.push({ f: F(500, 40), t: title, c: st.ink, flag: opts.flags !== false && /India$/.test(title) });
-  if (on.has('address') && place && place.desc && place.desc.line) lines.push({ f: F(400, 27), t: place.desc.line, c: st.ink, wrap: true, max: 3 });
+  if (on.has('title')) lines.push({ f: F(600, 42), t: title, c: st.ink, wrap: true, max: 2, shrink: 0.76, flag: opts.flags !== false && /India$/.test(title) });
+  let facts0 = 0;
+  if (on.has('address') && place && place.desc && place.desc.line) {
+    lines.push({ f: F(400, 27), t: place.desc.line, c: st.muted, wrap: true, max: 3 });
+    facts0 = lines.length;
+  }
   const acc = on.has('accuracy') && facts.acc && isFinite(facts.acc) ? ' ' + nb('±' + Math.round(facts.acc) + ' m') : '';
   if (on.has('coords')) {
     const formats = [].concat(opts.coordFormat || 'decimal');
@@ -92,43 +96,57 @@ export function renderStamp(bitmap, facts, place, map, opts = {}) {
   if (on.has('fence') && facts.fence) lines.push({ f: F(400, 27), t: describeFence(facts.fence), c: st.ink, wrap: true });
   if (on.has('time')) lines.push({ f: F(400, 27), t: formatWhen(facts.when, facts.offset, opts.time), c: st.ink, wrap: true });
   if (on.has('note') && opts.note && String(opts.note).trim()) lines.push({ f: F(400, 27), t: String(opts.note).trim(), c: st.ink, wrap: true });
-  if (brand.show && brand.footer) lines.push({ f: F(400, 27), t: brand.footer, c: st.ink });
+  if (brand.show && brand.footer) lines.push({ f: F(400, 27), t: brand.footer, c: st.muted });
+  // A little air between the place and what was measured.
+  if (facts0 > 0 && lines[facts0]) lines[facts0].space = 10 * U;
   if (!lines.length && !on.has('map')) return cv;
   if (lines.length && lines[lines.length - 1].rule) lines.pop();
 
   const showMap = on.has('map');
   const layout = mapS => {
-    const boxX = padX + (showMap ? mapS + gap : 0), boxW = W - boxX - padX, inner = boxW - ip * 2;
-    const laid = []; let h = 20 * U;
+    const boxX = padX + (showMap ? mapS : 0), boxW = W - boxX - padX, inner = boxW - ip * 2;
+    const laid = []; let h = 22 * U;
     lines.forEach(l => {
       if (l.rule) { laid.push({ rule: true, y: h + 8 * U }); h += 22 * U; return; }
-      g.font = l.f; const size = parseInt(l.f.split(' ')[1], 10);
+      h += l.space || 0;
+      let f = l.f, size = parseInt(f.split(' ')[1], 10);
+      g.font = f;
+      // A long place gets smaller before it takes a second line.
+      if (l.shrink) {
+        const k = Math.max(l.shrink, Math.min(1, inner / (g.measureText(l.t).width + (l.flag ? size * 1.7 : 0)) * 0.99));
+        const small = Math.floor(size * k); f = g.font = f.replace(`${size}px`, `${small}px`); size = small;
+      }
       const avail = inner - (l.flag ? size * 1.7 : 0);
       let parts = l.wrap ? wrap(g, l.t, avail) : [l.t];
       if (l.max && parts.length > l.max) { parts = parts.slice(0, l.max); parts[l.max - 1] += '…'; }
-      parts.forEach(p => { laid.push({ ...l, t: p, y: h + size * 0.92, size }); h += size * 1.28; });
+      parts.forEach((p, i) => { laid.push({ ...l, f, flag: l.flag && i === parts.length - 1, t: p, y: h + size * 0.92, size }); h += size * 1.34; });
     });
-    return { boxX, boxW, inner, laid, h: h + 14 * U };
+    return { boxX, boxW, inner, laid, h: h + 18 * U };
   };
   let mapS = showMap ? 250 * U : 0, L = layout(mapS);
-  if (showMap) { const want = Math.min(Math.max(L.h, 230 * U), 300 * U); if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); } }
+  if (showMap) { const want = Math.min(Math.max(L.h, 230 * U), 320 * U); if (Math.abs(want - mapS) > U) { mapS = want; L = layout(mapS); } }
   const boxH = Math.max(lines.length ? L.h : 0, mapS);
   const top = st.position === 'top';
-  const boxY = top ? padB + (brand.show && brand.label ? 54 * U : 0) : H - padB - boxH;
-  if (lines.length) { g.fillStyle = st.panel; roundRect(g, L.boxX, boxY, L.boxW, boxH, 14 * U); g.fill(); }
-  const mapY = top ? boxY : H - padB - mapS;
+  const boxY = top ? padB : H - padB - boxH;
+  // Map and text are one card. The map fills its side of it from top to bottom.
+  g.save();
+  roundRect(g, padX, boxY, (showMap ? mapS : 0) + (lines.length ? L.boxW : 0), boxH, 14 * U); g.clip();
+  if (lines.length) { g.fillStyle = st.panel; g.fillRect(L.boxX, boxY, L.boxW, boxH); }
   if (showMap) {
-    if (map) drawMapImage(g, padX, mapY, mapS, map, font);
-    else drawOfflineMap(g, padX, mapY, mapS, (place && place.near) || [], font);
+    const near = (place && place.near) || [], y = boxY + (boxH - mapS) / 2;
+    if (map) drawMapImage(g, padX, y, mapS, map, font, { height: boxH });
+    else drawOfflineMap(g, padX, y, mapS, near, font, { height: boxH });
   }
-  if (brand.show && brand.label) badge(g, L.boxX + L.boxW, boxY - 8 * U, U, brand.label, brand.color, font);
+  g.restore();
+  if (brand.show && brand.label) badge(g, padX + (showMap ? mapS : 0) + (lines.length ? L.boxW : 0) - (lines.length ? 14 * U : 0), top ? boxY + boxH : boxY, U, brand.label, brand, font, st, top);
+  const textY = boxY + (boxH - L.h) / 2; // centred when the map is the taller side
   L.laid.forEach(l => {
-    if (l.rule) { g.fillStyle = st.muted; g.globalAlpha = 0.4; g.fillRect(L.boxX + ip, boxY + l.y, L.inner, Math.max(1, 2 * U)); g.globalAlpha = 1; return; }
+    if (l.rule) { g.fillStyle = st.muted; g.globalAlpha = 0.4; g.fillRect(L.boxX + ip, textY + l.y, L.inner, Math.max(1, 2 * U)); g.globalAlpha = 1; return; }
     g.font = l.f; g.fillStyle = l.c; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     let t = l.t;
     while (g.measureText(t).width > L.inner - (l.flag ? l.size * 1.7 : 0) && t.length > 4) t = t.slice(0, -2) + '…';
-    g.fillText(t, L.boxX + ip, boxY + l.y);
-    if (l.flag) indiaFlag(g, L.boxX + ip + g.measureText(t).width + l.size * 0.35, boxY + l.y - l.size * 0.74, l.size * 0.72);
+    g.fillText(t, L.boxX + ip, textY + l.y);
+    if (l.flag) indiaFlag(g, L.boxX + ip + g.measureText(t).width + l.size * 0.35, textY + l.y - l.size * 0.74, l.size * 0.72);
   });
   return cv;
 }
